@@ -1,214 +1,46 @@
 import "dotenv/config";
-
-import problems from "../data/problems.json";
-import { PrismaClient } from "../generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL!,
-});
-
-const prisma = new PrismaClient({
-  adapter,
-});
-
-interface ProblemData {
-  id: number;
-  title: string;
-  slug: string;
-  difficulty: string;
-  topics: string[];
-  description: string;
-  constraints: string[];
-
-  inputFormat?: string;
-  outputFormat?: string;
-
-  examples?: {
-    input: string;
-    output: string;
-    explanation?: string;
-  }[];
-
-  hiddenTestCases: {
-    input: string;
-    expectedOutput: string;
-  }[];
-
-  metadata: {
-    timeLimit: number;
-    memoryLimit: number;
-    author?: string;
-    tags?: string[];
-    expectedApproach?: string;
-  };
-}
-
-const data = problems as ProblemData[];
-
-/**
- * Generate a unique slug.
- *
- * Example:
- *
- * subarray-sum-equals-k
- * subarray-sum-equals-k-35
- * subarray-sum-equals-k-74
- */
-function generateUniqueSlug(
-  originalSlug: string,
-  externalId: number,
-  usedSlugs: Set<string>,
-): string {
-  if (!usedSlugs.has(originalSlug)) {
-    usedSlugs.add(originalSlug);
-    return originalSlug;
-  }
-
-  const uniqueSlug = `${originalSlug}-${externalId}`;
-  usedSlugs.add(uniqueSlug);
-  return uniqueSlug;
-}
-
-function removeDuplicateIds(data: ProblemData[]): ProblemData[] {
-  const seenIds = new Set<number>();
-
-  const uniqueProblems: ProblemData[] = [];
-
-  for (const problem of data) {
-    if (seenIds.has(problem.id)) {
-      console.warn(
-        `⚠️ Duplicate externalId ${problem.id} found. ` +
-          `Skipping: ${problem.title}`,
-      );
-
-      continue;
-    }
-
-    seenIds.add(problem.id);
-    uniqueProblems.push(problem);
-  }
-
-  return uniqueProblems;
-}
+import problems from "../data/problems.json" with { type: "json" };
+import prisma, { disconnectPostgres } from "../src/config/prisma.js";
 
 async function main() {
-  const uniqueProblems = removeDuplicateIds(data);
-
-  console.log(`🌱 Seeding ${uniqueProblems.length} problems...\n`);
-
-  const usedSlugs = new Set<string>();
-
-  for (const problem of uniqueProblems) {
-    const slug = generateUniqueSlug(problem.slug, problem.id, usedSlugs);
-
-    await prisma.problem.upsert({
-      where: {
-        externalId: problem.id,
-      },
-
-      update: {
-        title: problem.title,
-
-        slug,
-
-        difficulty: problem.difficulty.toUpperCase() as any,
-
-        topics: problem.topics,
-
-        tags: problem.metadata.tags ?? [],
-
-        description: problem.description,
-
-        constraints: problem.constraints,
-
-        inputFormat: problem.inputFormat ?? null,
-
-        outputFormat: problem.outputFormat ?? null,
-
-        examples: problem.examples ?? [],
-
-        expectedApproach: problem.metadata.expectedApproach ?? null,
-
-        author: problem.metadata.author ?? null,
-
-        timeLimitMs: problem.metadata.timeLimit,
-
-        memoryLimitMb: problem.metadata.memoryLimit,
-
-        testCases: {
-          deleteMany: {},
-
-          create: problem.hiddenTestCases.map((testCase, index) => ({
-            input: testCase.input,
-
-            expectedOutput: testCase.expectedOutput,
-
-            isHidden: true,
-
-            order: index,
-          })),
-        },
-      },
-
-      create: {
-        externalId: problem.id,
-
-        title: problem.title,
-
-        slug,
-
-        difficulty: problem.difficulty.toUpperCase() as any,
-
-        topics: problem.topics,
-
-        tags: problem.metadata.tags ?? [],
-
-        description: problem.description,
-
-        constraints: problem.constraints,
-
-        inputFormat: problem.inputFormat ?? null,
-
-        outputFormat: problem.outputFormat ?? null,
-
-        examples: problem.examples ?? [],
-
-        expectedApproach: problem.metadata.expectedApproach ?? null,
-
-        author: problem.metadata.author ?? null,
-
-        timeLimitMs: problem.metadata.timeLimit,
-
-        memoryLimitMb: problem.metadata.memoryLimit,
-
-        testCases: {
-          create: problem.hiddenTestCases.map((testCase, index) => ({
-            input: testCase.input,
-
-            expectedOutput: testCase.expectedOutput,
-
-            isHidden: true,
-
-            order: index,
-          })),
-        },
-      },
-    });
-
-    console.log(`✓ ${problem.id} - ${problem.title} → ${slug}`);
+  const ids = new Set<number>();
+  const slugs = new Set<string>();
+  for (const problem of problems) {
+    if (ids.has(problem.id) || slugs.has(problem.slug) ||
+        !problem.testCases.some(testCase => testCase.isHidden) ||
+        !problem.testCases.some(testCase => !testCase.isHidden)) {
+      throw new Error("Invalid or duplicate fixture: " + problem.slug);
+    }
+    ids.add(problem.id);
+    slugs.add(problem.slug);
   }
 
-  console.log(`\nSuccessfully seeded ${uniqueProblems.length} problems.`);
+  let added = 0;
+  for (const problem of problems) {
+    const existing = await prisma.problem.findFirst({
+      where: { OR: [{ externalId: problem.id }, { slug: problem.slug }] }, select: { id: true },
+    });
+    if (existing) continue;
+    const difficulty = problem.difficulty === "Easy" ? "EASY" : problem.difficulty === "Hard" ? "HARD" : "MEDIUM";
+    await prisma.problem.create({
+      data: {
+        externalId: problem.id, slug: problem.slug, title: problem.title, difficulty,
+        description: problem.description, constraints: problem.constraints, topics: problem.topics,
+        inputFormat: problem.inputFormat, outputFormat: problem.outputFormat, examples: problem.examples,
+        starterCode: problem.starterCode, executionMode: "STDIN_STDOUT",
+        tags: problem.metadata.tags ?? [], author: problem.metadata.author,
+        expectedApproach: problem.metadata.expectedApproach,
+        timeLimitMs: problem.metadata.timeLimit, memoryLimitMb: problem.metadata.memoryLimit,
+        testCases: { create: problem.testCases.map(({ input, expectedOutput, isHidden }, order) =>
+          ({ input, expectedOutput, isHidden, order })) },
+      },
+    });
+    added++;
+  }
+  console.log("Imported", added, "new problems. Existing problems were preserved.");
 }
 
-main()
-  .catch((error) => {
-    console.error("\nSeed failed:");
-    console.error(error);
-
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+main().catch(error => {
+  console.error("Catalog import failed", error instanceof Error ? error.name : "Unknown error");
+  process.exitCode = 1;
+}).finally(disconnectPostgres);
