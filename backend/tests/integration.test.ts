@@ -18,6 +18,7 @@ test("output comparison distinguishes an empty expected answer from a nonempty a
 
 const integration = process.env.EVERMORE_INTEGRATION === "1";
 const origin = "http://localhost:5173";
+const frontendAlias = "https://evermore-preview.example.test";
 
 test("Judge0 polls saved tokens, reports verdicts and metrics, and respects upstream errors", async () => {
   const requests: string[] = [];
@@ -220,6 +221,7 @@ test("authenticated product flows work across an isolated API, database and queu
       env: {
         ...process.env, PORT: String(port), HOST: "127.0.0.1",
         FRONTEND_URL: origin, BACKEND_URL: base, NODE_ENV: "test", START_WORKER: String(startWorker),
+        FRONTEND_ALLOWED_ORIGINS: frontendAlias,
         JUDGE0_API_URL: fixtureUrl,
         JUDGE0_AUTH_TOKEN: "",
         GEMINI_API_KEY: liveGemini && startWorker ? process.env.GEMINI_API_KEY : "",
@@ -254,6 +256,23 @@ test("authenticated product flows work across an isolated API, database and queu
     const alice = new Client(base);
     const bob = new Client(secondary.base);
     const guest = new Client(base);
+    for (const requestOrigin of [origin, frontendAlias, frontendAlias + ".invalid"]) {
+      const headers = { Origin: requestOrigin };
+      const allowedOrigin = requestOrigin.endsWith(".invalid") ? null : requestOrigin;
+      const session = await fetch(base + "/api/auth/session", { headers });
+      assert.equal(session.headers.get("access-control-allow-origin"), allowedOrigin);
+      const preflight = await fetch(base + "/api/auth/login", {
+        method: "OPTIONS",
+        headers: { ...headers, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "Content-Type" },
+      });
+      assert.equal(preflight.headers.get("access-control-allow-origin"), allowedOrigin);
+    }
+    const untrustedPost = await fetch(base + "/api/auth/login", {
+      method: "POST",
+      headers: { Origin: frontendAlias + ".invalid", "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(untrustedPost.status, 403);
     const returnTo = "/practice?difficulty=easy#catalog";
     for (const [provider, providerOrigin] of [["google", "https://accounts.google.com"], ["github", "https://github.com"]]) {
       const query = new URLSearchParams({ mode: "signup", redirect: returnTo });

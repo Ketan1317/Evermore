@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { validateJwtConfiguration } from "./utils/jwt.js";
 import { DeploymentConfigurationError, validateProduction } from "./config/production.js";
+import { frontendOrigins } from "./config/frontend-origins.js";
 import { checkJudge0Startup, startupFailure, startupStep } from "./config/startup.js";
 import express from "express";
 import mongoose from "mongoose";
@@ -38,11 +39,11 @@ app.disable("x-powered-by");
 const httpServer = http.createServer(app);
 
 const PORT = Number(process.env.PORT || 10000);
-const frontendOrigin = process.env.FRONTEND_URL;
+const allowedOrigins = frontendOrigins();
 
 app.use(
   cors({
-    origin: frontendOrigin || false,
+    origin: allowedOrigins,
     credentials: true,
     exposedHeaders: ["X-Request-Id"],
   }),
@@ -67,7 +68,7 @@ app.use(cookieParser());
 app.use("/api", (req, res, next) => {
   const origin = req.get("origin");
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method) &&
-      ((origin && origin !== frontendOrigin) ||
+      ((origin && !allowedOrigins.includes(origin)) ||
        (!origin && (req.cookies.accessToken || req.cookies.refreshToken)))) {
     return res.status(403).json({ message: "Request origin is not allowed" });
   }

@@ -7,7 +7,7 @@ Use Vercel's Vite preset for the React frontend and a paid Render Docker Web Ser
 | `app.example.com` | Vercel frontend |
 | `api.example.com` | Render API and Socket.IO |
 
-The frontend and API must be HTTPS siblings under the same registrable domain. Evermore uses host-only `Secure`, `HttpOnly`, `SameSite=Lax` cookies issued by the API. The default `vercel.app` and `onrender.com` hostnames do not share a site and cannot serve as the production sign-in pair. Use the Vercel and Render default hostnames for checks that do not need session cookies.
+The frontend and API must be HTTPS siblings under the same registrable domain. Evermore uses host-only `Secure`, `HttpOnly`, `SameSite=Lax` cookies issued by the API. Browsers can make CORS requests from an allowlisted `vercel.app` URL to the Render API, but the `vercel.app` and `onrender.com` hostnames do not share a site for session cookies. [Browser rules for credentialed requests](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#including_credentials)
 
 ## Deployment order
 
@@ -100,6 +100,7 @@ Render builds the Dockerfile, which installs from the lockfile, generates Prisma
 | `PORT` | Render-provided |
 | `TRUST_PROXY_HOPS`, `START_WORKER` | `1` for direct Render ingress, `true` |
 | `FRONTEND_URL`, `BACKEND_URL` | `https://app.example.com`, `https://api.example.com` |
+| `FRONTEND_ALLOWED_ORIGINS` | Optional comma-separated list of exact, trusted HTTPS frontend origins. Keep the canonical frontend in `FRONTEND_URL`. |
 | `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `NODE_EXTRA_CA_CERTS` | The values from the Aiven section |
 | `MONGODB_URI`, `REDIS_URL` | Atlas SRV URI and Upstash TLS Redis URI |
 | `JUDGE0_API_URL` | `https://ce.judge0.com` |
@@ -118,6 +119,8 @@ node -e "for (let i = 0; i < 2; i++) console.log(require('node:crypto').randomBy
 On the Render service, use **Settings → Custom Domains** to add `api.example.com`. Add the exact DNS target Render provides, then wait for verification and TLS. Use the exact frontend origin for CORS and socket handshakes. Production Socket.IO uses WebSockets directly on Render, so there is no Vercel WebSocket proxy or long-polling affinity to configure. [Render custom domains](https://render.com/docs/custom-domains) · [Render WebSockets](https://render.com/docs/websocket)
 
 When the environment and allowlists are ready, use **Manual Deploy** to deploy the chosen commit. Watch the pre-deploy log for the Prisma outcome, then check `https://api.example.com/ready`. [Render manual deploys](https://render.com/docs/deploys)
+
+For the Evermore deployment, set `FRONTEND_URL=https://evermore.ketangoyal.tech` and `FRONTEND_ALLOWED_ORIGINS=https://evermore-indol.vercel.app` on Render to allow requests from both origins. To enable production browser sign-in, point the frontend domain at Vercel and attach an API domain under `ketangoyal.tech` to Render. For example, after configuring `evermore-api.ketangoyal.tech`, set `BACKEND_URL` on Render and `VITE_API_URL` on Vercel to `https://evermore-api.ketangoyal.tech`. Use that API origin in both provider callback URLs. Once both custom domains resolve, you can redirect the default Vercel domain to the custom frontend in **Vercel → Settings → Domains**. [Vercel domain setup](https://vercel.com/docs/domains/working-with-domains/add-a-domain) · [Render custom domains](https://render.com/docs/custom-domains)
 
 If the container exits, check the last `[startup]` line for the failed service or configuration. Render must provide both independent JWT secrets and mount the Aiven CA. Judge0 availability is reported separately from API startup.
 
@@ -156,6 +159,8 @@ Select **Deploy** for the initial import. For a later manual release, use **Depl
 2. **GitHub → Settings → Developer settings → OAuth Apps.** Register a new OAuth app. Set **Homepage URL** to `https://app.example.com` and **Authorization callback URL** to `https://api.example.com/api/auth/github/callback`. Generate a client secret and store the client ID and secret on Render as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. [GitHub OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
 3. **Render and Vercel.** On Render, set `FRONTEND_URL=https://app.example.com` and `BACKEND_URL=https://api.example.com`, then redeploy the backend. Set `VITE_API_URL=https://api.example.com` on Vercel. Keep OAuth credentials on Render. Replace the example origins with your HTTPS sibling domains and use the same API origin in both callback URLs.
 4. Open the production Sign In and Sign Up pages and complete each provider's flow with a test account. To connect a provider to an existing account, sign in with your usual method and use **Profile → Connected sign-in providers**. Evermore requires an authenticated session to link accounts that use the same email.
+
+For the local preview, use `FRONTEND_URL=http://localhost:5174` and `BACKEND_URL=http://localhost:3001` in the local API environment, and `VITE_API_URL=http://localhost:3001` in the Vite process. Add `http://localhost:3001/api/auth/google/callback` and `http://localhost:3001/api/auth/github/callback` to their respective OAuth clients. Use the local clients' credential pairs in the local API. Keep `localhost` consistent across both URLs so the browser can send session cookies.
 
 ## AI
 

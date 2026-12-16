@@ -9,14 +9,6 @@ interface AuthSession {
   providers: OAuthProvider[];
 }
 
-async function loadSession(signal?: AbortSignal) {
-  const session = await apiRequest<AuthSession>("/api/auth/session", { signal });
-  if (!session.user && session.canRefresh && await refreshSession()) {
-    return apiRequest<AuthSession>("/api/auth/session", { signal });
-  }
-  return session;
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,12 +16,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [providers, setProviders] = useState<OAuthProvider[]>([]);
 
   const refreshUser = useCallback((signal?: AbortSignal) => {
-    return loadSession(signal).then(session => {
+    return apiRequest<AuthSession>("/api/auth/session", { signal }).then(async session => {
+      if (signal?.aborted) return;
+      setProviders(session.providers);
+      if (!session.user && session.canRefresh && await refreshSession()) {
+        session = await apiRequest<AuthSession>("/api/auth/session", { signal });
+      }
       if (signal?.aborted) return;
       setUser(session.user);
-      setProviders(session.providers);
       setSessionError("");
-    }, error => {
+    }).catch(error => {
       if (!signal?.aborted) setSessionError(error instanceof ApiError ? error.message : "Could not check your session. Try again.");
     }).finally(() => {
       if (!signal?.aborted) setLoading(false);

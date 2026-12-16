@@ -1,4 +1,5 @@
 import { accessSync, constants } from "node:fs";
+import { additionalFrontendOrigins } from "./frontend-origins.js";
 
 const production = process.env.NODE_ENV === "production";
 
@@ -41,6 +42,12 @@ export function validateProduction(services: "api" | "worker") {
     const url = input && URL.canParse(input) ? new URL(input) : undefined;
     if (!url || url.protocol !== "https:" || url.origin !== input) {
       throw new DeploymentConfigurationError(name + " must be an HTTPS origin without a trailing slash.");
+    }
+  }
+  for (const origin of additionalFrontendOrigins()) {
+    const url = URL.canParse(origin) ? new URL(origin) : undefined;
+    if (!url || url.protocol !== "https:" || url.origin !== origin) {
+      throw new DeploymentConfigurationError("FRONTEND_ALLOWED_ORIGINS must contain HTTPS origins without trailing slashes.");
     }
   }
 

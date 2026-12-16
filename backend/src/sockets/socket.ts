@@ -3,6 +3,7 @@ import { Server as HttpServer } from "http";
 import { Server, Socket } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
 import { createRedisConnection } from "../config/redis.js";
+import { frontendOrigins } from "../config/frontend-origins.js";
 import { authenticateSession, sessionIsActive } from "../services/session.service.js";
 import { registerRoomHandlers } from "./room.socket.js";
 import { registerChatHandlers } from "./chat.socket.js";
@@ -15,17 +16,17 @@ let io: Server | null = null;
 export const initSocket = async (httpServer: HttpServer): Promise<Server> => {
   if (io) return io;
 
-  const frontendOrigin = process.env.FRONTEND_URL;
+  const allowedOrigins = frontendOrigins();
   io = new Server(httpServer, {
     cors: {
-      origin: frontendOrigin || false,
+      origin: allowedOrigins,
       credentials: true,
     },
     transports: process.env.NODE_ENV === "production" ? ["websocket"] : ["websocket", "polling"],
     maxHttpBufferSize: 320 * 1024,
     allowRequest: (req, done) => {
       const origin = req.headers.origin;
-      done(null, !origin || origin === frontendOrigin);
+      done(null, !origin || allowedOrigins.includes(origin));
     },
   });
 
