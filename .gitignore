@@ -1,0 +1,17 @@
+
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
+/~$*
+*.log
+*.tsbuildinfo
+.eslintcache
+**/.vercel/
+**/.agents/
+**/.claude/
+**/.codex/
+**/.cursor/
+**/.windsurf/
+/piston/
+/frontend/public/logo.png.png
