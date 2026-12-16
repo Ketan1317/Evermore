@@ -1,1 +1,429 @@
 @import "tailwindcss";
+
+@theme {
+  /* Core Obsidian & Royal Blue Design Tokens */
+  --color-bg-main: #0D0E12;
+  --color-bg-sidebar: #101116;
+  --color-bg-card: #181A20;
+  --color-bg-elevated: #1F222B;
+  --color-bg-editor: #111318;
+  --color-border-subtle: #2C303A;
+
+  --color-accent-primary: #4776F5;
+  --color-accent-hover: #3B63D9;
+  --color-nav-active: #242B50;
+
+  --color-text-primary: #F4F4F5;
+  --color-text-secondary: #A1A1AA;
+  --color-text-muted: #71717A;
+
+  --color-status-success: #34D399;
+  --color-status-warning: #FBBF24;
+  --color-status-error: #F87171;
+
+  --font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --bg-main: #0D0E12;
+  --bg-sidebar: #101116;
+  --bg-card: #181A20;
+  --bg-elevated: #1F222B;
+  --bg-editor: #111318;
+  --accent-primary: #4776F5;
+  --accent-hover: #3B63D9;
+  --accent-readable: #8BA8FF;
+  --nav-active: #242B50;
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
+  --border-color: #2C303A;
+  --status-success: #34D399;
+  --status-warning: #FBBF24;
+  --status-error: #F87171;
+}
+
+/* Base Body Styles */
+html, body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) var(--bg-main);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Light Mode Semantic Overrides — Crisp Linear / Vercel inspired daylight hierarchy */
+html.light {
+  --bg-main: #F8FAFC;
+  --bg-sidebar: #F1F5F9;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #E2E8F0;
+  --bg-editor: #FFFFFF;
+  --accent-primary: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-readable: #254BB1;
+  --nav-active: #DBEAFE;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border-color: #CBD5E1;
+}
+
+html.light, html.light body {
+  background-color: #F8FAFC;
+  color: #0F172A;
+  scrollbar-color: #CBD5E1 #F8FAFC;
+}
+
+html.light ::selection {
+  background-color: rgba(37, 99, 235, 0.18);
+  color: #0F172A;
+}
+
+html.light *::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+
+html.light *::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border: 1px solid #F1F5F9;
+}
+
+html.light *::-webkit-scrollbar-thumb:hover {
+  background: #2563EB;
+}
+
+/* Primary Canvas & Elevated Surface Mappings */
+html.light .bg-\[\#0D0E12\],
+html.light .bg-\[\#0D0E12\]\/70,
+html.light .bg-\[\#0D0E12\]\/80 {
+  background-color: #F8FAFC !important;
+}
+
+html.light .bg-\[\#101116\],
+html.light .bg-\[\#101116\]\/70,
+html.light .bg-\[\#101116\]\/80,
+html.light .bg-\[\#101116\]\/85,
+html.light .bg-\[\#101116\]\/95 {
+  background-color: #F1F5F9 !important;
+}
+
+html.light .bg-\[\#111318\] {
+  background-color: #FFFFFF !important;
+}
+
+html.light .bg-\[\#181A20\],
+html.light .bg-\[\#181A20\]\/50,
+html.light .bg-\[\#181A20\]\/80,
+html.light .bg-\[\#181A20\]\/85,
+html.light .bg-\[\#181A20\]\/90 {
+  background-color: #FFFFFF !important;
+}
+
+html.light .bg-\[\#1F222B\] {
+  background-color: #E2E8F0 !important;
+}
+
+html.light .bg-\[\#2C303A\] {
+  background-color: #CBD5E1 !important;
+}
+
+html.light .bg-\[\#242B50\],
+html.light .bg-\[\#242B50\]\/60,
+html.light .bg-\[\#242B50\]\/85 {
+  background-color: #DBEAFE !important;
+}
+
+html.light .bg-\[\#F4F4F5\] {
+  background-color: #0F172A !important;
+}
+
+/* Form inputs stay crisp pure white in Light Mode */
+html.light input.bg-\[\#0D0E12\],
+html.light input.bg-\[\#101116\],
+html.light input.bg-\[\#111318\],
+html.light textarea.bg-\[\#0D0E12\],
+html.light textarea.bg-\[\#101116\],
+html.light textarea.bg-\[\#111318\] {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+}
+
+html.light input.bg-\[\#0D0E12\]:focus,
+html.light input.bg-\[\#101116\]:focus,
+html.light input.bg-\[\#111318\]:focus {
+  border-color: #2563EB !important;
+}
+
+/* Interactive Hover Surfaces */
+html.light .hover\:bg-\[\#101116\]:hover,
+html.light .hover\:bg-\[\#181A20\]:hover {
+  background-color: #F1F5F9 !important;
+}
+
+html.light .hover\:bg-\[\#1F222B\]:hover,
+html.light .hover\:bg-\[\#2C303A\]:hover {
+  background-color: #E2E8F0 !important;
+}
+
+/* Soft, Crisp Borders & Dividers */
+html.light .border-\[\#2C303A\],
+html.light .border-\[\#101116\],
+html.light .hover\:border-\[\#2C303A\]:hover {
+  border-color: #CBD5E1 !important;
+}
+
+html.light .border-\[\#2C303A\]\/40,
+html.light .border-\[\#2C303A\]\/50,
+html.light .border-\[\#2C303A\]\/60,
+html.light .border-\[\#2C303A\]\/70,
+html.light .border-\[\#2C303A\]\/80,
+html.light .divide-\[\#2C303A\]\/45 > :not(:last-child),
+html.light .divide-\[\#2C303A\]\/60 > :not(:last-child),
+html.light .divide-\[\#2C303A\]\/70 > :not(:last-child) {
+  border-color: #E2E8F0 !important;
+}
+
+html.light .border-\[\#4776F5\]\/25,
+html.light .border-\[\#4776F5\]\/30,
+html.light .border-\[\#4776F5\]\/35,
+html.light .border-\[\#4776F5\]\/40,
+html.light .border-\[\#4776F5\]\/45,
+html.light .border-\[\#4776F5\]\/50,
+html.light .hover\:border-\[\#4776F5\]\/40:hover,
+html.light .hover\:border-\[\#4776F5\]\/50:hover,
+html.light .hover\:border-\[\#4776F5\]\/60:hover {
+  border-color: rgba(37, 99, 235, 0.35) !important;
+}
+
+/* Soft Daylight Shadows */
+html.light .shadow-lg,
+html.light .shadow-xl,
+html.light .shadow-2xl {
+  box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.10), 0 2px 8px -2px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Typography Contrast */
+html.light .text-white,
+html.light .text-\[\#F4F4F5\],
+html.light .text-\[\#F4F4F5\]\/90,
+html.light .group:hover .group-hover\:text-\[\#F4F4F5\] {
+  color: #0F172A !important;
+}
+
+html.light .text-\[\#A1A1AA\],
+html.light .text-gray-400 {
+  color: #475569 !important;
+}
+
+html.light .text-\[\#71717A\],
+html.light .text-gray-500 {
+  color: #64748B !important;
+}
+
+html.light .text-\[\#2C303A\] {
+  color: #CBD5E1 !important;
+}
+
+html.light .text-gray-200,
+html.light .text-gray-300 {
+  color: #1E293B !important;
+}
+
+html.light .hover\:text-white:hover,
+html.light .hover\:text-\[\#F4F4F5\]:hover {
+  color: #0F172A !important;
+}
+
+/* Preserve Readable Contrast for Semantic & Primary Action Buttons */
+html.light .bg-\[\#4776F5\] {
+  background-color: #2563EB !important;
+}
+html.light .hover\:bg-\[\#3B63D9\]:hover {
+  background-color: #1D4ED8 !important;
+}
+html.light button.bg-\[\#4776F5\],
+html.light a.bg-\[\#4776F5\],
+html.light button.bg-\[\#4776F5\] *,
+html.light a.bg-\[\#4776F5\] * {
+  color: #FFFFFF !important;
+}
+
+html.light button.bg-\[\#34D399\],
+html.light button.bg-\[\#34D399\] * {
+  color: #064E3B !important;
+}
+
+html.light button.bg-\[\#F87171\] {
+  background-color: #DC2626 !important;
+  color: #FFFFFF !important;
+}
+html.light button.bg-\[\#F87171\] * {
+  color: #FFFFFF !important;
+}
+html.light button.bg-\[\#F87171\]:hover {
+  background-color: #B91C1C !important;
+}
+
+html.light .text-\[\#4776F5\],
+html.light .group:hover .group-hover\:text-\[\#4776F5\] {
+  color: #2563EB !important;
+}
+html.light .text-\[\#34D399\] {
+  color: #059669 !important;
+}
+html.light .text-\[\#FBBF24\] {
+  color: #D97706 !important;
+}
+html.light .text-\[\#F87171\],
+html.light .hover\:text-\[\#F87171\]:hover {
+  color: #DC2626 !important;
+}
+
+/* Global Selection */
+::selection {
+  background-color: rgba(71, 118, 245, 0.28);
+  color: #F4F4F5;
+}
+
+/* Universal Sleek Custom Scrollbar */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 9999px;
+  border: 1px solid var(--bg-main);
+  transition: background-color 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: var(--accent-hover);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Panel-Specific Scrollbar Helper */
+.dark-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) var(--bg-card);
+}
+
+.dark-scroll::-webkit-scrollbar-track {
+  background: var(--bg-card);
+}
+
+.dark-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border: 1px solid var(--bg-card);
+}
+
+.dark-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}
+
+/* Monaco Remote Collaborator Cursor & Selection Decorations */
+.monaco-remote-cursor {
+  position: absolute;
+  border-left: 2px solid var(--collaborator-color, #4776F5) !important;
+  height: 100% !important;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.monaco-remote-cursor-tooltip {
+  position: absolute;
+  top: -18px;
+  left: -2px;
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: #0D0E12;
+  background-color: var(--collaborator-color, #4776F5);
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1001;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.monaco-remote-selection {
+  background-color: var(--collaborator-selection-color, rgba(71, 118, 245, 0.2)) !important;
+}
+
+@keyframes progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+@keyframes auth-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-auth-enter {
+  animation: auth-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-auth-enter {
+    animation: none;
+  }
+}
+
+/* Restore pointer cursors and accessible focus-visible outlines */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="range"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
