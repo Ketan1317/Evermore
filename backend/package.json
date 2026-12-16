@@ -1,44 +1,53 @@
 {
   "name": "evermore",
   "private": true,
+  "engines": { "node": "24.x" },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
-    "@types/bun": "latest",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/passport": "^1.0.17",
-    "@types/passport-github2": "^1.2.9",
-    "@types/passport-google-oauth20": "^2.0.17",
-    "prisma": "7.9.1"
-  },
-  "scripts": {
-    "dev": "bun --watch src/server.ts",
-    "start": "bun src/server.ts",
-    "build": "bunx tsc",
-    "prisma:generate": "bunx prisma generate",
-    "prisma:migrate": "bunx prisma migrate dev",
-    "prisma:studio": "bunx prisma studio",
-    "db:seed": "bun prisma/seed.ts"
-  },
-  "peerDependencies": {
+    "@types/node": "^26.2.0",
+    "prisma": "7.10.1",
+    "socket.io-client": "^4.8.4",
     "typescript": "^7"
   },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node --import tsx src/server.ts",
+    "worker": "tsx src/worker.ts",
+    "build": "tsc",
+    "generate": "prisma generate",
+    "migrate": "prisma migrate deploy",
+    "seed": "tsx scripts/seed.ts",
+    "role": "tsx scripts/role.ts",
+    "test": "node --import tsx --test tests/integration.test.ts",
+    "check:runner": "tsx scripts/checkRunner.ts",
+    "check:staging": "tsx scripts/checkStaging.ts"
+  },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.9.1",
-    "@prisma/client": "7.9.1",
+    "@google/genai": "^3.6.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@socket.io/redis-adapter": "^8.3.0",
     "bcrypt": "^6.0.0",
+    "bullmq": "^6.7.10",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
-    "passport": "^0.7.0",
-    "passport-github2": "^0.1.12",
-    "passport-google-oauth20": "^2.0.0",
+    "mongoose": "^9.13.1",
     "pg": "^8.23.0",
-    "socket.io": "^4.8.3"
+    "socket.io": "^4.8.3",
+    "tsx": "^4.23.15",
+    "yjs": "^13.6.33"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   }
 }

@@ -5,9 +5,8 @@
     "target": "ESNext",
     "module": "Preserve",
     "moduleDetection": "force",
-    "jsx": "react-jsx",
     "allowJs": true,
-    "types": ["bun"],
+    "types": ["node"],
 
     // Bundler mode
     "moduleResolution": "bundler",
@@ -29,5 +28,7 @@
 
     "resolveJsonModule": true,
     "esModuleInterop": true
-  }
+  },
+  "include": ["src", "scripts/seed.ts", "scripts/role.ts", "scripts/checkRunner.ts", "scripts/checkStaging.ts", "tests", "prisma.config.ts"],
+  "exclude": ["node_modules"]
 }
