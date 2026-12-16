@@ -1,15 +1,17 @@
 import jwt from "jsonwebtoken";
 import { createHash, randomUUID } from "node:crypto";
+import { DeploymentConfigurationError } from "../config/production.js";
 
 function signingKey(kind: "ACCESS" | "REFRESH") {
-  const key = process.env[kind === "ACCESS" ? "JWT_ACCESS_SECRET" : "JWT_REFRESH_SECRET"];
-  if (!key || key.length < 32) throw new Error("Configure independent JWT secrets of at least 32 characters");
+  const name = kind === "ACCESS" ? "JWT_ACCESS_SECRET" : "JWT_REFRESH_SECRET";
+  const key = process.env[name];
+  if (!key || key.trim().length < 32) throw new DeploymentConfigurationError(name + " must be at least 32 characters.");
   return key;
 }
 
 export function validateJwtConfiguration() {
   if (signingKey("ACCESS") === signingKey("REFRESH")) {
-    throw new Error("Access and refresh JWT secrets must be different");
+    throw new DeploymentConfigurationError("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different.");
   }
 }
 
@@ -37,9 +39,6 @@ export function generateRefreshToken(userId: string, sessionId: string = randomU
 
 export const verifyRefreshToken = (token: string) => readToken(token, "refresh");
 export const verifyAccessToken = (token: string) => readToken(token, "access");
-
-export const generateToken = generateAccessToken;
-export const verifyToken = verifyAccessToken;
 
 export function tokenDigest(token: string) {
   return createHash("sha256").update(token).digest("hex");

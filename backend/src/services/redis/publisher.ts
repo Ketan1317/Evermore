@@ -20,16 +20,9 @@ class RedisPublisher {
     try {
       const payload = typeof message === "string" ? message : JSON.stringify(message);
       return await this.getClient().publish(channel, payload);
-    } catch (error) {
-      console.error(`[RedisPublisher] Failed to publish to ${channel}:`, error);
+    } catch {
+      console.error("[RedisPublisher] Publish failed.");
       return 0;
-    }
-  }
-
-  public async close(): Promise<void> {
-    if (this.client) {
-      await this.client.quit();
-      this.client = null;
     }
   }
 }

@@ -14,7 +14,12 @@ const frontendOrigin = process.env.FRONTEND_URL;
 const providers = ["google", "github"] as const;
 const stateTtl = 600;
 
-interface OAuthAttempt { verifier: string; redirect: string; link?: { userId: string; sessionId: string } }
+interface OAuthAttempt {
+  verifier: string;
+  redirect: string;
+  mode?: "signin" | "signup";
+  link?: { userId: string; sessionId: string };
+}
 
 function returnPath(value: unknown) {
   if (typeof value !== "string" || value.length > 1500 || !value.startsWith("/") ||
@@ -59,8 +64,15 @@ for (const provider of providers) {
   const cookie = "oauth_" + provider;
   router.get("/" + provider, rateLimit("oauth-start", 15), async (req, res) => {
     const redirect = returnPath(req.query.redirect);
-    if (!credentials(provider)) return forward(res, "/signin", { error: "oauth-unavailable", redirect });
-    return res.redirect(await startOAuth(provider, { redirect }, res));
+    const mode = req.query.mode === "signup" ? "signup" : "signin";
+    res.set("Cache-Control", "no-store");
+    if (!credentials(provider)) return forward(res, "/" + mode, { error: "oauth-unavailable", redirect });
+    try {
+      return res.redirect(await startOAuth(provider, { redirect, mode }, res));
+    } catch (error) {
+      console.error("OAuth start failed", provider, error instanceof Error ? error.name : "Unknown error");
+      return forward(res, "/" + mode, { error: "oauth", redirect });
+    }
   });
   router.post("/" + provider + "/link", authenticate, rateLimit("oauth-link", 10), async (req, res) => {
     if (!credentials(provider)) return res.status(503).json({ message: "This sign-in provider is unavailable." });
@@ -73,17 +85,19 @@ for (const provider of providers) {
   router.get(callback, rateLimit("oauth-callback", 30), async (req, res) => {
     const { state, code, error } = req.query;
     res.set("Cache-Control", "no-store");
-    res.clearCookie(cookie, { ...cookieOptions, path: "/api/auth" + callback });
     if (!credentials(provider) || typeof state !== "string" || !/^[a-f0-9]{64}$/.test(state) || req.cookies?.[cookie] !== state) {
       return forward(res, "/signin", { error: "oauth-expired" });
     }
-    const stored = await getBullMqConnection().getdel("oauth:" + provider + ":" + state);
-    if (!stored) return forward(res, "/signin", { error: "oauth-expired" });
-    const attempt = JSON.parse(stored) as OAuthAttempt;
-    const fail = (reason: string) => forward(res, attempt.link ? "/profile" : "/signin", { error: reason, redirect: attempt.redirect });
-    if (error === "access_denied") return fail("oauth-cancelled");
-    if (typeof code !== "string" || !code || code.length > 4096) return fail("oauth");
+    res.clearCookie(cookie, { ...cookieOptions, path: "/api/auth" + callback });
+    let attempt: OAuthAttempt | undefined;
+    const fail = (reason: string) => forward(res, attempt?.link ? "/profile" : attempt?.mode === "signup" ? "/signup" : "/signin",
+      { error: reason, redirect: attempt?.redirect ?? "/practice" });
     try {
+      const stored = await getBullMqConnection().getdel("oauth:" + provider + ":" + state);
+      if (!stored) return fail("oauth-expired");
+      attempt = JSON.parse(stored) as OAuthAttempt;
+      if (error === "access_denied") return fail("oauth-cancelled");
+      if (typeof code !== "string" || !code || code.length > 4096) return fail("oauth");
       if (attempt.link) {
         const token = req.cookies?.accessToken;
         const session = typeof token === "string" ? await authenticateSession(token).catch(() => null) : null;
@@ -93,7 +107,7 @@ for (const provider of providers) {
       const userId = await resolveOAuthAccount(provider, identity, attempt.link?.userId);
       if (attempt.link) return forward(res, "/profile", { connected: provider });
       setSessionCookies(res, await createSession(userId));
-      return forward(res, "/oauth/success", { redirect: attempt.redirect });
+      return forward(res, "/oauth/success", { redirect: attempt.redirect, mode: attempt.mode ?? "signin" });
     } catch (error) {
       if (error instanceof OAuthAccountError) return fail(error.message);
       console.error("OAuth callback failed", provider, error instanceof Error ? error.name : "Unknown error");

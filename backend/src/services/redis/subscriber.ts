@@ -42,28 +42,6 @@ class RedisSubscriber {
     this.handlers.get(channel)!.add(handler as MessageHandler);
   }
 
-  public async unsubscribe(channel: string, handler?: MessageHandler): Promise<void> {
-    if (!this.handlers.has(channel)) return;
-
-    if (handler) {
-      this.handlers.get(channel)!.delete(handler);
-      if (this.handlers.get(channel)!.size === 0) {
-        this.handlers.delete(channel);
-        if (this.client) await this.client.unsubscribe(channel);
-      }
-    } else {
-      this.handlers.delete(channel);
-      if (this.client) await this.client.unsubscribe(channel);
-    }
-  }
-
-  public async close(): Promise<void> {
-    if (this.client) {
-      await this.client.quit();
-      this.client = null;
-      this.handlers.clear();
-    }
-  }
 }
 
 export const subscriber = new RedisSubscriber();

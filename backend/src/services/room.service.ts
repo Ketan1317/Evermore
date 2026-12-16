@@ -71,9 +71,8 @@ export class RoomService {
     name: string;
     creatorId: string;
     language?: string;
-    problemId?: string;
   }): Promise<IWorkspaceRoom> {
-    const { name, creatorId, language = "javascript", problemId } = params;
+    const { name, creatorId, language = "javascript" } = params;
 
     const creator = await userRepository.findById(creatorId);
     if (!creator) throw new Error("Creator user not found");

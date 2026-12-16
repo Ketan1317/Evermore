@@ -23,7 +23,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   }
 
   if (!user) {
-    const redirectTarget = encodeURIComponent(`${location.pathname}${location.search}`);
+    const redirectTarget = encodeURIComponent(`${location.pathname}${location.search}${location.hash}`);
     return <Navigate to={`/signin?redirect=${redirectTarget}`} state={{ from: location }} replace />;
   }
 

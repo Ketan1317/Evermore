@@ -123,7 +123,7 @@ export function Whiteboard({ roomId }: { roomId: string }) {
     {(!connected || status) && <p role="status" className="absolute right-2 top-2 z-10 rounded bg-[#101116] px-3 py-2 text-xs">
       {connected ? status : "Reconnecting to the whiteboard…"}
     </p>}
-    <Tldraw onMount={setEditor} />
+    <Tldraw onMount={setEditor} licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY} />
   </div>;
 }
 

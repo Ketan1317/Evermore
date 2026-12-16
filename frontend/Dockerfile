@@ -6,6 +6,7 @@ COPY index.html vite.config.ts tsconfig*.json ./
 COPY public ./public
 COPY src ./src
 ARG VITE_API_URL
+ARG VITE_TLDRAW_LICENSE_KEY
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine

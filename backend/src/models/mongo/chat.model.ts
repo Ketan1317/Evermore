@@ -47,7 +47,3 @@ ChatMessageSchema.set("toObject", {
 
 export const ChatMessage: Model<IChatMessage> =
   mongoose.models.ChatMessage || mongoose.model<IChatMessage>("ChatMessage", ChatMessageSchema);
-
-// Backward-compatible alias
-export const Message = ChatMessage;
-export type IMessage = IChatMessage;

@@ -119,6 +119,8 @@ On the Render service, use **Settings → Custom Domains** to add `api.example.c
 
 When the environment and allowlists are ready, use **Manual Deploy** to deploy the chosen commit. Watch the pre-deploy log for the Prisma outcome, then check `https://api.example.com/ready`. [Render manual deploys](https://render.com/docs/deploys)
 
+If the container exits, check the last `[startup]` line for the failed service or configuration. Render must provide both independent JWT secrets and mount the Aiven CA. Judge0 availability is reported separately from API startup.
+
 For an empty database, seed the catalog once after a successful deployment. **Render dashboard → Shell**, from the backend service working directory:
 
 ```sh
@@ -140,18 +142,24 @@ The seed only adds missing fixtures. Skip it when a production catalog is alread
 | Build Command | `npm run build` |
 | Output Directory | `dist` |
 | Production environment variable | `VITE_API_URL=https://api.example.com` |
+| Production whiteboard license | `VITE_TLDRAW_LICENSE_KEY`, a tldraw SDK key for the app domain |
 
 In **Settings → Domains**, add `app.example.com`, set the DNS record Vercel displays, and wait for HTTPS. Vercel's build embeds `VITE_API_URL` in browser code, so rebuild after changing it. Keep Preview deployments isolated from the production API unless you deliberately configure a separate staging app and backend. [Vercel domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain) · [Vercel environments](https://vercel.com/docs/environment-variables)
 
+The tldraw SDK requires a license key for the production whiteboard. Set a key issued for your frontend domain in Vercel and rebuild. For the frontend Docker build, provide it with `--build-arg VITE_TLDRAW_LICENSE_KEY=YOUR_KEY`. The SDK validates this public key in the browser. [tldraw license keys](https://tldraw.dev/sdk-features/license-key)
+
 Select **Deploy** for the initial import. For a later manual release, use **Deployments → Create Deployment** and select the production branch and intended commit. [Vercel manual deployments](https://vercel.com/docs/git)
 
-## OAuth and AI
+## Google and GitHub OAuth
 
-- **Google Cloud console.** Configure the OAuth consent screen and create a **Web application** client. Add `https://api.example.com/api/auth/google/callback` as an authorized redirect URI. Add your test account if the consent screen is in testing mode. Put the client ID and secret in the Render Google fields. [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server)
-- **GitHub Settings → Developer settings → OAuth Apps.** Set the homepage to `https://app.example.com` and authorization callback to `https://api.example.com/api/auth/github/callback`. Generate a client secret and put the pair in Render. [GitHub OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
-- **Google AI Studio.** Create a Gemini API key in a project with production quota and add it as `GEMINI_API_KEY` on Render. The default model is `gemini-3.5-flash-lite`. Change `GEMINI_MODEL` only if the replacement is available to the same project. AI is available in Practice and Workspaces and is blocked during active 1v1 matches. [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini model lifecycle](https://ai.google.dev/gemini-api/docs/deprecations)
+1. **Google Cloud → Google Auth Platform.** Configure **Branding** and **Audience**. For an external app in testing mode, add your testers under **Audience**. Under **Clients**, create a **Web application** and add `https://api.example.com/api/auth/google/callback` under **Authorized redirect URIs**. Copy the client ID and secret to Render as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. [Google web server OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server)
+2. **GitHub → Settings → Developer settings → OAuth Apps.** Register a new OAuth app. Set **Homepage URL** to `https://app.example.com` and **Authorization callback URL** to `https://api.example.com/api/auth/github/callback`. Generate a client secret and store the client ID and secret on Render as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. [GitHub OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
+3. **Render and Vercel.** On Render, set `FRONTEND_URL=https://app.example.com` and `BACKEND_URL=https://api.example.com`, then redeploy the backend. Set `VITE_API_URL=https://api.example.com` on Vercel. Keep OAuth credentials on Render. Replace the example origins with your HTTPS sibling domains and use the same API origin in both callback URLs.
+4. Open the production Sign In and Sign Up pages and complete each provider's flow with a test account. To connect a provider to an existing account, sign in with your usual method and use **Profile → Connected sign-in providers**. Evermore requires an authenticated session to link accounts that use the same email.
 
-After changing optional provider settings, manually redeploy Render. Existing password users should sign in first and link their OAuth provider under **Profile**. Account verification and password recovery mail are unavailable.
+## AI
+
+**Google AI Studio.** Create a Gemini API key in a project with production quota and add it as `GEMINI_API_KEY` on Render. The default model is `gemini-3.5-flash-lite`. Change `GEMINI_MODEL` only if the replacement is available to the same project. AI is available in Practice and Workspaces and is blocked during active 1v1 matches. [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini model lifecycle](https://ai.google.dev/gemini-api/docs/deprecations)
 
 ## Verify the deployment
 

@@ -8,6 +8,8 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { useTheme } from "./context/theme-context";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { BrandLogo } from "./components/BrandLogo";
+import { RequestFeedback } from "./components/RequestFeedback";
+import { authRedirect } from "./utils/oauth";
 import { Loader2 } from "lucide-react";
 
 const LobbyPage = lazy(() => import("./pages/LobbyPage").then((m) => ({ default: m.LobbyPage })));
@@ -44,19 +46,24 @@ const PageFallback: React.FC = () => (
 );
 
 const OAuthSuccessHandler: React.FC = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError, retrySession } = useAuth();
   const [params] = useSearchParams();
-  const target = params.get("redirect");
-  const destination = target?.startsWith("/") && !target.startsWith("//") && !target.includes("\\") ? target : "/practice";
-  if (!loading) return <Navigate to={user ? destination : "/signin?error=oauth"} replace />;
+  const destination = authRedirect(params.get("redirect"));
+  const mode = params.get("mode") === "signup" ? "signup" : "signin";
+  if (!loading && !sessionError) {
+    const retry = new URLSearchParams({ error: "oauth", redirect: destination });
+    return <Navigate to={user ? destination : `/${mode}?${retry}`} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#0D0E12] flex flex-col items-center justify-center text-[#F4F4F5] gap-4">
       <BrandLogo variant="mark" size="lg" />
-      <div className="flex items-center gap-2">
-        <Loader2 className="h-4 w-4 text-[#4776F5] animate-spin" />
-        <p className="text-xs font-medium text-[#A1A1AA]">Completing sign-in...</p>
-      </div>
+      {sessionError && !loading
+        ? <RequestFeedback label="Completing sign-in…" error={sessionError} retry={retrySession} />
+        : <div className="flex items-center gap-2">
+            <Loader2 className="h-4 w-4 text-[#4776F5] animate-spin" />
+            <p className="text-xs font-medium text-[#A1A1AA]">Completing sign-in…</p>
+          </div>}
     </div>
   );
 };

@@ -132,19 +132,6 @@ export interface ExecutionResultPayload {
   };
 }
 
-export interface WorkspaceSubmitResult {
-  status: "ACCEPTED" | "WRONG_ANSWER" | "COMPILE_ERROR" | "RUNTIME_ERROR" | "TIME_LIMIT" | "MEMORY_LIMIT" | "INTERNAL_ERROR";
-  runtime: number;
-  passedCount: number;
-  totalCount: number;
-  compileError?: string;
-  error?: string;
-  runner?: {
-    userId: string;
-    username: string;
-  };
-}
-
 export interface ExecutionLockStatus {
   isLocked: boolean;
   state?: "Idle" | "Queued" | "Compiling" | "Running" | "Completed" | "Failed";

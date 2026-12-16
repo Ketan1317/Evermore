@@ -16,14 +16,13 @@ export class WorkspaceRepository {
     name: string;
     creatorId: string;
     language?: string;
-    problemId?: string;
     starterCode?: string;
   }): Promise<IWorkspaceRoom> {
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         return await WorkspaceRoom.create({
           name: params.name, roomCode: generateRoomCode(), creatorId: params.creatorId,
-          problemId: params.problemId, language: params.language || "javascript", codeSnapshot: params.starterCode || "",
+          language: params.language || "javascript", codeSnapshot: params.starterCode || "",
           members: [{ userId: params.creatorId, role: "OWNER", joinedAt: new Date() }],
         });
       } catch (error) {

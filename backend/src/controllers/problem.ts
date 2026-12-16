@@ -1,4 +1,3 @@
-import { catalogResult } from "../services/catalog-cache.js";
 import type { Request, Response } from "express";
 import { problemRepository } from "../repositories/problem.repository.js";
 import { starterCode } from "../services/execution/driver.service.js";

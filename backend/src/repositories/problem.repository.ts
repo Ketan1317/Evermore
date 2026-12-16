@@ -108,16 +108,6 @@ export class ProblemRepository {
       },
     });
   }
-
-  async getTestCases(problemId: string, includeHidden = false) {
-    return prisma.testCase.findMany({
-      where: {
-        problemId,
-        ...(includeHidden ? {} : { isHidden: false }),
-      },
-      orderBy: { order: "asc" },
-    });
-  }
 }
 
 export const problemRepository = new ProblemRepository();

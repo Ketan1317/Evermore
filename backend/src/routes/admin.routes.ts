@@ -1,4 +1,3 @@
-import { invalidateCatalog } from "../services/catalog-cache.js";
 import { Router } from "express";
 import prisma from "../config/prisma.js";
 import { authenticate } from "../middlewares/auth.js";
@@ -46,7 +45,6 @@ router.post("/problems", async (req, res) => {
       },
       select: { id: true, title: true },
     });
-    await invalidateCatalog();
     return res.status(201).json(problem);
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && error.code === "P2002") {
@@ -67,7 +65,6 @@ router.patch("/problems/:id", async (req, res) => {
     where: { id: String(req.params.id) },
     data: { description, editorial },
   });
-  if (updated.count === 1) await invalidateCatalog();
   return updated.count === 1 ? res.status(204).end() : res.status(404).json({ message: "Problem not found" });
 });
 

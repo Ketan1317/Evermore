@@ -1,9 +1,10 @@
-import { judge0Service } from "./services/execution/judge0.service.js";
 import "dotenv/config";
 import http from "http";
+import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { validateJwtConfiguration } from "./utils/jwt.js";
 import { DeploymentConfigurationError, validateProduction } from "./config/production.js";
+import { checkJudge0Startup, startupFailure, startupStep } from "./config/startup.js";
 import express from "express";
 import mongoose from "mongoose";
 import prisma from "./config/prisma.js";
@@ -16,6 +17,7 @@ import { connectDB, disconnectDB } from "./config/db.js";
 import { connectPostgres, disconnectPostgres } from "./config/prisma.js";
 import { ensureRedisServer, stopRedis } from "./config/redis.js";
 import { startExecutionWorker, stopExecutionWorker } from "./services/execution/execution.worker.js";
+import { judge0Service } from "./services/execution/judge0.service.js";
 import { battleService } from "./services/battle.service.js";
 import { roomService } from "./services/room.service.js";
 import { initSocket, getIO } from "./sockets/socket.js";
@@ -122,7 +124,7 @@ let battleTimer: ReturnType<typeof setInterval> | undefined;
 let cleanupTimer: ReturnType<typeof setInterval> | undefined;
 
 async function startServer() {
-  try {
+  await startupStep("Configuration", () => {
     validateProduction("api");
     validateJwtConfiguration();
     if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
@@ -133,27 +135,24 @@ async function startServer() {
       if (!/^[0-3]$/.test(proxyHops)) throw new DeploymentConfigurationError("TRUST_PROXY_HOPS must be an integer from 0 to 3.");
       app.set("trust proxy", Number(proxyHops));
     }
-    await connectPostgres();
-    await connectDB();
-    await ensureRedisServer();
-    await initSocket(httpServer);
-    if (process.env.START_WORKER !== "false") {
-      startExecutionWorker();
-    }
-
-    battleTimer = setInterval(() => {
-      void battleService.expireRunningBattles().catch(() => console.error("Battle expiry check failed"));
-    }, 5000);
-    cleanupTimer = setInterval(() => {
-      void roomService.cleanupDeletedRooms().catch(() => console.error("Workspace cleanup scan failed"));
-    }, 30_000);
-    httpServer.listen(PORT, process.env.HOST || "0.0.0.0", () => {
-      console.log("Evermore API listening", PORT);
-    });
-  } catch (err) {
-    console.error("Evermore startup failed", err instanceof DeploymentConfigurationError ? err.message : err instanceof Error ? err.name : "Unknown error");
-    process.exit(1);
+  });
+  await startupStep("PostgreSQL", connectPostgres);
+  await startupStep("MongoDB", connectDB);
+  await startupStep("Redis", ensureRedisServer);
+  await checkJudge0Startup();
+  await startupStep("WebSockets", () => initSocket(httpServer));
+  if (process.env.START_WORKER !== "false") {
+    await startupStep("Execution worker", () => once(startExecutionWorker(), "ready", { signal: AbortSignal.timeout(10_000) }));
   }
+
+  await startupStep("HTTP", () => once(httpServer.listen(PORT, process.env.HOST || "0.0.0.0"), "listening"));
+  console.info("[startup] Evermore API listening on port", PORT);
+  battleTimer = setInterval(() => {
+    void battleService.expireRunningBattles().catch(() => console.error("Battle expiry check failed"));
+  }, 5000);
+  cleanupTimer = setInterval(() => {
+    void roomService.cleanupDeletedRooms().catch(() => console.error("Workspace cleanup scan failed"));
+  }, 30_000);
 }
 
 // Graceful shutdown
@@ -172,8 +171,8 @@ const shutdown = async () => {
       console.log("[Server] HTTP server closed.");
       process.exit(0);
     });
-  } catch (err) {
-    console.error("[Server] Error during shutdown:", err);
+  } catch {
+    console.error("[Server] Shutdown failed.");
     process.exit(1);
   }
 };
@@ -181,6 +180,6 @@ const shutdown = async () => {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-startServer();
+void startServer().catch(error => startupFailure("Evermore API", error));
 
 export { app, httpServer };

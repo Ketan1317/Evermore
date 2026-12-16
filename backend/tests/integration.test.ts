@@ -254,8 +254,10 @@ test("authenticated product flows work across an isolated API, database and queu
     const alice = new Client(base);
     const bob = new Client(secondary.base);
     const guest = new Client(base);
+    const returnTo = "/practice?difficulty=easy#catalog";
     for (const [provider, providerOrigin] of [["google", "https://accounts.google.com"], ["github", "https://github.com"]]) {
-      const start = await fetch(secondary.base + "/api/auth/" + provider, { redirect: "manual" });
+      const query = new URLSearchParams({ mode: "signup", redirect: returnTo });
+      const start = await fetch(secondary.base + "/api/auth/" + provider + "?" + query, { redirect: "manual" });
       assert.equal(start.status, 302);
       const destination = new URL(start.headers.get("location")!);
       assert.equal(destination.origin, providerOrigin);
@@ -263,7 +265,21 @@ test("authenticated product flows work across an isolated API, database and queu
       assert.equal(destination.searchParams.get("code_challenge_method"), "S256");
       assert.ok(destination.searchParams.get("code_challenge"));
       assert.equal(destination.searchParams.get("redirect_uri"), secondary.base + "/api/auth/" + provider + "/callback");
+      const cookie = start.headers.getSetCookie()[0]!.split(";")[0]!;
+      const cancelled = new URL(secondary.base + "/api/auth/" + provider + "/callback");
+      cancelled.searchParams.set("state", destination.searchParams.get("state")!);
+      cancelled.searchParams.set("error", "access_denied");
+      const callback = await fetch(cancelled, { redirect: "manual", headers: { Cookie: cookie } });
+      assert.equal(callback.status, 303);
+      const landing = new URL(callback.headers.get("location")!);
+      assert.equal(landing.pathname, "/signup");
+      assert.equal(landing.searchParams.get("error"), "oauth-cancelled");
+      assert.equal(landing.searchParams.get("redirect"), returnTo);
     }
+    const unavailable = await fetch(base + "/api/auth/google?mode=signup", { redirect: "manual" });
+    const unavailableLanding = new URL(unavailable.headers.get("location")!);
+    assert.equal(unavailableLanding.pathname, "/signup");
+    assert.equal(unavailableLanding.searchParams.get("error"), "oauth-unavailable");
     await guest.request("/ready/runner", 200);
     runnerReady = false;
     await guest.request("/ready/runner", 200);
@@ -276,7 +292,16 @@ test("authenticated product flows work across an isolated API, database and queu
       username: name + tag, email: name + tag + "@example.test", password,
     });
     const a = (await register(alice, "alice")).user;
-    await register(bob, "bob");
+    const b = (await register(bob, "bob")).user;
+    const { resolveOAuthAccount } = await import("../src/services/oauth.service.js");
+    const identity = { id: randomUUID(), email: "alice" + tag + "@example.test", name: "Alice", avatarUrl: undefined };
+    await assert.rejects(resolveOAuthAccount("google", identity), { message: "link-required" });
+    assert.equal(await resolveOAuthAccount("google", identity, a.id), a.id);
+    assert.equal(await resolveOAuthAccount("google", identity), a.id);
+    await assert.rejects(resolveOAuthAccount("google", identity, b.id), { message: "provider-in-use" });
+    const newIdentity = { ...identity, id: randomUUID(), email: "social" + tag + "@example.test" };
+    const newUserId = await resolveOAuthAccount("github", newIdentity);
+    assert.equal(await resolveOAuthAccount("github", newIdentity), newUserId);
     await alice.request("/api/user/me", 200);
     await alice.request("/api/auth/connections", 200);
     for (const path of ["/api/contests", "/api/platform/leaderboard", "/api/platform/progress", "/api/platform/notifications"]) {

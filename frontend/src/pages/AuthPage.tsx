@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useAuth } from "../context/auth-context";
+import { useAuth, type OAuthProvider } from "../context/auth-context";
 import { useTheme } from "../context/theme-context";
 import { BrandLogo } from "../components/BrandLogo";
 import { LoadingLabel, RequestFeedback } from "../components/RequestFeedback";
@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 
 import { API_URL } from "../api/client";
-import { oauthMessage } from "../utils/oauth";
+import { authRedirect, oauthMessage } from "../utils/oauth";
 
 type AuthMode = "signin" | "signup";
 
@@ -65,6 +65,11 @@ const GoogleMark: React.FC = () => (
   </svg>
 );
 
+const socialProviders = [
+  { id: "google", name: "Google", Icon: GoogleMark },
+  { id: "github", name: "GitHub", Icon: GitHubMark },
+] as const;
+
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = "signin" }) => {
   const { user, loading: authInitialLoading, sessionError, retrySession, providers, login, register } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -88,15 +93,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = "signin" }) =>
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [authError, setAuthError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState<"github" | "google" | null>(null);
+  const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
 
   const redirectParam = searchParams.get("redirect");
-  const fromState = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
-  const redirectTarget =
-    (redirectParam?.startsWith("/") && !redirectParam.startsWith("//") && !redirectParam.includes("\\") ? redirectParam : null) || (fromState?.pathname ? `${fromState.pathname}${fromState.search || ""}` : "/practice");
+  const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+  const redirectTarget = authRedirect(redirectParam ?? (from?.pathname ? from.pathname + (from.search ?? "") + (from.hash ?? "") : null));
 
   const oauthError = oauthMessage(searchParams.get("error"));
   const displayedError = authError || oauthError;
+  const unavailableProviders = socialProviders.filter(({ id }) => !providers.includes(id)).map(({ name }) => name);
+
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) setOauthLoading(null); };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
 
   if (authInitialLoading) {
     return (
@@ -405,57 +416,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = "signin" }) =>
                 </div>
               )}
 
-              {/* Social Auth */}
-              {providers.length > 0 && <>
-              <div className={providers.length === 2 ? "grid grid-cols-2 gap-2.5" : ""}>
-                {providers.includes("github") && <a
-                  href={`${API_URL}/api/auth/github?redirect=${encodeURIComponent(redirectTarget)}`}
-                  onClick={(e) => {
-                    if (oauthLoading) {
-                      e.preventDefault();
-                      return;
-                    }
-                    setOauthLoading("github");
-                  }}
-                  className="h-9 px-3 flex items-center justify-center gap-2 bg-[#0D0E12] hover:bg-[#1F222B] text-[#F4F4F5] border border-[#2C303A] hover:border-[#4776F5]/50 rounded-lg text-xs font-semibold transition"
-                >
-                  {oauthLoading === "github" ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-[#4776F5]" />
-                  ) : (
-                    <GitHubMark />
-                  )}
-                  <span>{oauthLoading === "github" ? "Redirecting..." : "GitHub"}</span>
-                </a>}
-
-                {providers.includes("google") && <a
-                  href={`${API_URL}/api/auth/google?redirect=${encodeURIComponent(redirectTarget)}`}
-                  onClick={(e) => {
-                    if (oauthLoading) {
-                      e.preventDefault();
-                      return;
-                    }
-                    setOauthLoading("google");
-                  }}
-                  className="h-9 px-3 flex items-center justify-center gap-2 bg-[#0D0E12] hover:bg-[#1F222B] text-[#F4F4F5] border border-[#2C303A] hover:border-[#4776F5]/50 rounded-lg text-xs font-semibold transition"
-                >
-                  {oauthLoading === "google" ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-[#4776F5]" />
-                  ) : (
-                    <GoogleMark />
-                  )}
-                  <span>{oauthLoading === "google" ? "Redirecting..." : "Google"}</span>
-                </a>}
-              </div>
-
-              <div className="relative flex items-center">
-                <div className="flex-1 border-t border-[#2C303A]" />
-                <span className="px-3 text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
-                  or with email
-                </span>
-                <div className="flex-1 border-t border-[#2C303A]" />
-              </div>
-              </>}
-
               {/* Sign In Form */}
               {mode === "signin" && (
                 <form onSubmit={handleSignInSubmit} noValidate className="space-y-4">
@@ -537,7 +497,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = "signin" }) =>
 
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || Boolean(oauthLoading)}
                     className="w-full h-9 px-4 bg-[#345AC7] hover:bg-[#2E50B3] disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-sm transition flex items-center justify-center gap-2"
                   >
                     {submitting ? (
@@ -690,7 +650,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = "signin" }) =>
 
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || Boolean(oauthLoading)}
                     className="w-full h-9 px-4 bg-[#345AC7] hover:bg-[#2E50B3] disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-sm transition flex items-center justify-center gap-2"
                   >
                     {submitting ? (
@@ -706,6 +666,37 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = "signin" }) =>
                     )}
                   </button>
                 </form>
+              )}
+
+              <div className="flex items-center gap-3 text-xs text-(--text-secondary)">
+                <span aria-hidden="true" className="flex-1 border-t border-(--border-color)" />
+                <span>or continue with</span>
+                <span aria-hidden="true" className="flex-1 border-t border-(--border-color)" />
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                {socialProviders.map(({ id, name, Icon }) => {
+                  const available = providers.includes(id);
+                  const pending = oauthLoading === id;
+                  return (
+                    <button key={id} type="button"
+                      disabled={!available || submitting || Boolean(oauthLoading)}
+                      aria-busy={pending}
+                      title={available ? undefined : `${name} sign-in is unavailable`}
+                      onClick={() => {
+                        setOauthLoading(id);
+                        const query = new URLSearchParams({ redirect: redirectTarget, mode });
+                        window.location.assign(`${API_URL}/api/auth/${id}?${query}`);
+                      }}
+                      className="flex min-h-10 min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-lg border border-(--border-color) bg-(--bg-main) px-3 text-xs font-semibold text-(--text-primary) transition enabled:hover:border-(--accent-primary) enabled:hover:bg-(--bg-elevated) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-primary) disabled:opacity-55"
+                    >
+                      {pending ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /> : <Icon />}
+                      {pending ? `Opening ${name}…` : `Continue with ${name}`}
+                    </button>
+                  );
+                })}
+              </div>
+              {unavailableProviders.length > 0 && !sessionError && (
+                <p className="text-xs text-(--text-secondary)">{unavailableProviders.join(" and ")} sign-in is currently unavailable.</p>
               )}
 
               {/* Footer Switch Link */}

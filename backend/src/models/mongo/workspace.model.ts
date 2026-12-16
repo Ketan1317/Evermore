@@ -75,8 +75,3 @@ WorkspaceRoomSchema.set("toObject", {
 
 export const WorkspaceRoom: Model<IWorkspaceRoom> =
   mongoose.models.WorkspaceRoom || mongoose.model<IWorkspaceRoom>("WorkspaceRoom", WorkspaceRoomSchema);
-
-// Backward-compatible alias
-export const Room = WorkspaceRoom;
-export type IRoom = IWorkspaceRoom;
-export type IRoomMember = IWorkspaceMember;

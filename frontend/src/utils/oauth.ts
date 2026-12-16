@@ -10,3 +10,10 @@ export function oauthMessage(error: string | null) {
     default: return "";
   }
 }
+
+export function authRedirect(value: string | null) {
+  const origin = window.location.origin;
+  if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\") || !URL.canParse(value, origin)) return "/practice";
+  const url = new URL(value, origin);
+  return url.origin === origin ? url.pathname + url.search + url.hash : "/practice";
+}

@@ -20,3 +20,7 @@ The backend image runs Node.js as a non-root user and listens on `PORT` (10000 b
 ## Check a deployment
 
 Check `/ready` for database and Redis connectivity and `/ready/runner` for Judge0 language availability. Run `npm run check:runner` in Render Shell to exercise the seven configured languages. Use `npm run seed` only to populate a new catalog.
+
+## License
+
+Evermore's original code is licensed under the [MIT License](LICENSE). Third-party software and problem material retain their respective terms.
