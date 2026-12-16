@@ -1,0 +1,12 @@
+export function oauthMessage(error: string | null) {
+  switch (error) {
+    case "oauth-unavailable": return "This sign-in provider is unavailable.";
+    case "oauth-expired": return "This sign-in request expired. Start again.";
+    case "oauth-cancelled": return "Sign-in was cancelled.";
+    case "link-required": return "An account already uses that email. Sign in with your usual method, then connect this provider in Profile.";
+    case "provider-in-use": return "That provider account is connected to another Evermore account.";
+    case "provider-email": return "Confirm your primary email with the provider before continuing.";
+    case "oauth": return "Could not complete sign-in with the provider. Try again.";
+    default: return "";
+  }
+}
