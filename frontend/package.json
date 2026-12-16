@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": { "node": "24.x" },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -12,12 +13,15 @@
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "@tailwindcss/vite": "^4.3.3",
+    "lucide-react": "^1.81.0",
+    "monaco-editor": "0.58.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2",
     "socket.io-client": "^4.8.3",
+    "sonner": "^2.0.8",
     "tailwindcss": "^4.3.3",
-    "y-websocket": "^3.1.0",
+    "tldraw": "^5.6.2",
     "yjs": "^13.6.32"
   },
   "devDependencies": {
@@ -33,5 +37,8 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.65.0",
     "vite": "^8.2.0"
+  },
+  "overrides": {
+    "dompurify": "3.5.0"
   }
 }
