@@ -1,47 +1,31 @@
-import express from "express";
-import { authenticate } from "../middlewares/auth";
-import prisma from "../config/prisma.js";
-import type { Request, Response } from "express";
+import { Router } from "express";
+import { authenticate } from "../middlewares/auth.js";
+import { userRepository } from "../repositories/user.repository.js";
 
-const router = express.Router();
+const router = Router();
+router.use(authenticate);
 
-router.get("/me", authenticate, async (req: Request, res: Response) => {
-  const userId = req.userId;
-  if (!userId) {
-    return res.status(401).json({
-      message: "User not Authenticated",
-    });
-  }
-  const user = await prisma.user.findUnique({
-    where: {
-      id: userId,
-    },
-  });
-
-  if (!user) {
-    return res.status(404).json({
-      message: "User not found",
-    });
-  }
-
+router.get("/me", async (req, res) => {
+  const account = await userRepository.findById(req.userId!);
+  if (!account) return res.status(404).json({ message: "Account not found" });
+  const { passwordHash: _hash, ...user } = account;
   return res.json(user);
 });
 
-router.post("/logout", async (req: Request, res: Response) => {
-  try {
-    res.clearCookie("accessToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      path: "/",
-    });
-
-    return res.json({
-      message: "Logged out successfully",
-    });
-  } catch (error) {
-    return res.json({ message: error });
+router.patch("/me", async (req, res) => {
+  const { name, avatarUrl } = req.body ?? {};
+  if (typeof name !== "string" || !name.trim() || name.length > 80 ||
+      (avatarUrl !== undefined && (typeof avatarUrl !== "string" || avatarUrl.length > 500 ||
+       (avatarUrl !== "" && !URL.canParse(avatarUrl))))) {
+    return res.status(400).json({ message: "Enter a display name and a valid avatar URL." });
   }
+  if (avatarUrl && new URL(avatarUrl).protocol !== "https:") {
+    return res.status(400).json({ message: "The avatar URL must use HTTPS." });
+  }
+  const { passwordHash: _hash, ...user } = await userRepository.updateProfile(req.userId!, {
+    name: name.trim(), ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl || null } : {}),
+  });
+  return res.json(user);
 });
 
 export default router;
