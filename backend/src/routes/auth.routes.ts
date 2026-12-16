@@ -5,7 +5,7 @@ import { getBullMqConnection } from "../config/redis.js";
 import { rateLimit } from "../middlewares/rateLimit.js";
 import { authenticate } from "../middlewares/auth.js";
 import { authenticateSession, createSession } from "../services/session.service.js";
-import { authorizationUrl, credentials, getProviderIdentity, OAuthAccountError, resolveOAuthAccount, type Provider } from "../services/oauth.service.js";
+import { authorizationUrl, credentials, getProviderIdentity, OAuthAccountError, OAuthProviderError, resolveOAuthAccount, type Provider } from "../services/oauth.service.js";
 import { cookieOptions, getSessionUser, logoutController, manualLoginController, manualRegisterController,
   refreshTokenController, setSessionCookies } from "../controllers/auth.js";
 
@@ -110,7 +110,11 @@ for (const provider of providers) {
       return forward(res, "/oauth/success", { redirect: attempt.redirect, mode: attempt.mode ?? "signin" });
     } catch (error) {
       if (error instanceof OAuthAccountError) return fail(error.message);
-      console.error("OAuth callback failed", provider, error instanceof Error ? error.name : "Unknown error");
+      if (error instanceof OAuthProviderError) {
+        console.error("OAuth provider request failed", provider, error.step, error.status ?? "no usable response");
+      } else {
+        console.error("OAuth callback failed", provider, error instanceof Error ? error.name : "Unknown error");
+      }
       return fail("oauth");
     }
   });

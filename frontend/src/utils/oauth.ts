@@ -6,6 +6,7 @@ export function oauthMessage(error: string | null) {
     case "link-required": return "An account already uses that email. Sign in with your usual method, then connect this provider in Profile.";
     case "provider-in-use": return "That provider account is connected to another Evermore account.";
     case "provider-email": return "Confirm your primary email with the provider before continuing.";
+    case "oauth-session": return "The provider returned you to Evermore, but your session could not be restored. Open Evermore on its configured sign-in domain and try again.";
     case "oauth": return "Could not complete sign-in with the provider. Try again.";
     default: return "";
   }

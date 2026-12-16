@@ -59,7 +59,7 @@ Run these from the repository root with Docker. Substitute your production API o
 
 ```sh
 docker build -t evermore-api ./backend
-docker build --build-arg VITE_API_URL=https://api.example.com -t evermore-web ./frontend
+docker build --build-arg VITE_API_URL=https://evermore-m6dl.onrender.com -t evermore-web ./frontend
 ```
 
 The backend image runs Node.js as a non-root user and listens on `PORT` (10000 by default). Render runs `npm run migrate` before starting the image. The frontend image serves the production bundle through Nginx on port 8080. Vercel builds the same bundle directly with `npm run build`.

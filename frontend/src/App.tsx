@@ -51,7 +51,7 @@ const OAuthSuccessHandler: React.FC = () => {
   const destination = authRedirect(params.get("redirect"));
   const mode = params.get("mode") === "signup" ? "signup" : "signin";
   if (!loading && !sessionError) {
-    const retry = new URLSearchParams({ error: "oauth", redirect: destination });
+    const retry = new URLSearchParams({ error: "oauth-session", redirect: destination });
     return <Navigate to={user ? destination : `/${mode}?${retry}`} replace />;
   }
 

@@ -32,32 +32,45 @@ export function authorizationUrl(provider: Provider, state: string, verifier: st
   return url.href;
 }
 
-async function providerJson<T>(url: string, options: RequestInit = {}) {
-  const response = await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error("OAuth provider returned " + response.status);
-  return await response.json() as T;
+type ProviderStep = "token exchange" | "profile lookup" | "email lookup";
+
+export class OAuthProviderError extends Error {
+  constructor(readonly step: ProviderStep, readonly status?: number) {
+    super("OAuth provider request failed.");
+  }
+}
+
+async function providerJson<T>(step: ProviderStep, url: string, options: RequestInit): Promise<T> {
+  let response: Response | undefined;
+  try {
+    response = await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(8000) });
+    if (response.ok) return await response.json() as T;
+  } catch {
+    // The provider response body can contain credentials or account details.
+  }
+  throw new OAuthProviderError(step, response?.status);
 }
 
 export async function getProviderIdentity(provider: Provider, code: string, verifier: string) {
   const config = credentials(provider);
   if (!config) throw new Error("OAuth provider is unavailable");
-  const { access_token: access } = await providerJson<{ access_token?: string }>(providers[provider].token, {
+  const { access_token: access } = await providerJson<{ access_token?: string }>("token exchange", providers[provider].token, {
     method: "POST", headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: config.id, client_secret: config.secret, code,
       code_verifier: verifier, redirect_uri: callbackUrl(provider), grant_type: "authorization_code" }),
   });
-  if (!access || typeof access !== "string") throw new Error("OAuth provider returned no access token");
+  if (!access || typeof access !== "string") throw new OAuthProviderError("token exchange");
   const headers = { Authorization: "Bearer " + access, Accept: "application/json", "User-Agent": "Evermore" };
   if (provider === "google") {
     const profile = await providerJson<{ sub?: string; email?: string; email_verified?: boolean; name?: string; picture?: string }>(
-      "https://openidconnect.googleapis.com/v1/userinfo", { headers },
+      "profile lookup", "https://openidconnect.googleapis.com/v1/userinfo", { headers },
     );
-    if (typeof profile.sub !== "string" || !profile.sub) throw new Error("Google returned no account ID");
+    if (typeof profile.sub !== "string" || !profile.sub) throw new OAuthProviderError("profile lookup");
     return { id: profile.sub, email: profile.email_verified === true ? profile.email : undefined, name: profile.name, avatarUrl: profile.picture };
   }
-  const profile = await providerJson<{ id?: number; login?: string; name?: string; avatar_url?: string }>("https://api.github.com/user", { headers });
-  if (!Number.isSafeInteger(profile.id)) throw new Error("GitHub returned no account ID");
-  const emails = await providerJson<{ email: string; primary: boolean; verified: boolean }[]>("https://api.github.com/user/emails", { headers });
+  const profile = await providerJson<{ id?: number; login?: string; name?: string; avatar_url?: string }>("profile lookup", "https://api.github.com/user", { headers });
+  if (!Number.isSafeInteger(profile.id)) throw new OAuthProviderError("profile lookup");
+  const emails = await providerJson<{ email: string; primary: boolean; verified: boolean }[]>("email lookup", "https://api.github.com/user/emails", { headers });
   return { id: String(profile.id), email: emails.find(email => email.verified === true && email.primary === true)?.email,
     name: profile.name || profile.login, avatarUrl: profile.avatar_url };
 }
