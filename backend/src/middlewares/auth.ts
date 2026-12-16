@@ -1,22 +1,15 @@
 import type { Request, Response, NextFunction } from "express";
-import { verifyToken } from "../utils/jwt.js";
+import { authenticateSession, InvalidSessionError } from "../services/session.service.js";
 
-export const authenticate = (req: Request,res: Response,next: NextFunction,) => {
-  const token = req.cookies.accessToken;
-  if (!token) {
-    return res.status(401).json({
-      message: "Authentication required",
-    });
-  }
-
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
+  const authorization = req.get("authorization");
+  const token: unknown = authorization?.startsWith("Bearer ") ? authorization.slice(7) : req.cookies?.accessToken;
+  if (typeof token !== "string" || !token) return res.status(401).json({ message: "Sign in to continue" });
   try {
-    const payload = verifyToken(token);
-    req.userId = payload.userId;
+    req.userId = (await authenticateSession(token)).userId;
     next();
-  } 
-  catch {
-    return res.status(401).json({
-      message: "Invalid or expired token",
-    });
+  } catch (error) {
+    if (!(error instanceof InvalidSessionError)) return next(error);
+    return res.status(401).json({ message: "Session has expired" });
   }
-};
+}
