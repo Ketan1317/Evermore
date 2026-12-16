@@ -1,0 +1,40 @@
+name: evermore-runner
+
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+    restart: unless-stopped
+    privileged: true
+    environment:
+      PISTON_DISABLE_NETWORKING: "true"
+      PISTON_COMPILE_TIMEOUT: "20000"
+      PISTON_COMPILE_CPU_TIME: "20000"
+      PISTON_RUN_TIMEOUT: "10000"
+      PISTON_RUN_CPU_TIME: "10000"
+      PISTON_COMPILE_MEMORY_LIMIT: "536870912"
+      PISTON_RUN_MEMORY_LIMIT: "536870912"
+    ports:
+      - "127.0.0.1:2000:2000"
+    volumes:
+      - packages:/piston/packages
+    tmpfs:
+      - /tmp:exec
+
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      PISTON_DOMAIN: ${PISTON_DOMAIN:?Set PISTON_DOMAIN in .env}
+      PISTON_API_TOKEN: ${PISTON_API_TOKEN:?Set PISTON_API_TOKEN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy_config:/config
+
+volumes:
+  packages:
+  tls:
+  caddy_config:
