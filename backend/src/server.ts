@@ -1,4 +1,4 @@
-import { pistonService } from "./services/execution/piston.service.js";
+import { judge0Service } from "./services/execution/judge0.service.js";
 import "dotenv/config";
 import http from "http";
 import { randomUUID } from "node:crypto";
@@ -35,11 +35,12 @@ const app = express();
 app.disable("x-powered-by");
 const httpServer = http.createServer(app);
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 10000);
+const frontendOrigin = process.env.FRONTEND_URL;
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    origin: frontendOrigin || false,
     credentials: true,
     exposedHeaders: ["X-Request-Id"],
   }),
@@ -64,7 +65,7 @@ app.use(cookieParser());
 app.use("/api", (req, res, next) => {
   const origin = req.get("origin");
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method) &&
-      ((origin && origin !== (process.env.FRONTEND_URL || "http://localhost:5173")) ||
+      ((origin && origin !== frontendOrigin) ||
        (!origin && (req.cookies.accessToken || req.cookies.refreshToken)))) {
     return res.status(403).json({ message: "Request origin is not allowed" });
   }
@@ -101,13 +102,17 @@ app.get("/ready", async (_req, res) => {
     return res.status(503).json({ status: "unavailable" });
   }
 });
+let runnerCheck: { expires: number; result: Promise<{ missing: string[] } | null> } | undefined;
 app.get("/ready/runner", async (_req, res) => {
-  try {
-    const { missing } = await pistonService.readiness();
-    return res.status(missing.length ? 503 : 200).json({ status: missing.length ? "unavailable" : "ready", missing });
-  } catch {
+  if (!runnerCheck || runnerCheck.expires <= Date.now()) {
+    runnerCheck = { expires: Date.now() + 30_000, result: judge0Service.readiness().catch(() => null) };
+  }
+  const result = await runnerCheck.result;
+  if (!result) {
     return res.status(503).json({ status: "unavailable", message: "The runner did not respond." });
   }
+  const status = result.missing.length ? "unavailable" : "ready";
+  return res.status(status === "ready" ? 200 : 503).json({ status, missing: result.missing });
 });
 app.use((_req, res) => res.status(404).json({ message: "This endpoint could not be found." }));
 app.use(errorHandler);
@@ -120,6 +125,9 @@ async function startServer() {
   try {
     validateProduction("api");
     validateJwtConfiguration();
+    if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+      throw new DeploymentConfigurationError("PORT must be an integer from 1 to 65535.");
+    }
     const proxyHops = process.env.TRUST_PROXY_HOPS;
     if (proxyHops !== undefined) {
       if (!/^[0-3]$/.test(proxyHops)) throw new DeploymentConfigurationError("TRUST_PROXY_HOPS must be an integer from 0 to 3.");
@@ -139,7 +147,7 @@ async function startServer() {
     cleanupTimer = setInterval(() => {
       void roomService.cleanupDeletedRooms().catch(() => console.error("Workspace cleanup scan failed"));
     }, 30_000);
-    httpServer.listen(PORT, process.env.HOST || "127.0.0.1", () => {
+    httpServer.listen(PORT, process.env.HOST || "0.0.0.0", () => {
       console.log("Evermore API listening", PORT);
     });
   } catch (err) {

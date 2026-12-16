@@ -7,7 +7,6 @@ export const providers = {
 } as const;
 
 export type Provider = keyof typeof providers;
-export const oauthOrigin = (process.env.BACKEND_URL || "http://localhost:3000").replace(/\/$/, "");
 
 export function credentials(provider: Provider) {
   const prefix = providers[provider].name;
@@ -17,7 +16,7 @@ export function credentials(provider: Provider) {
 }
 
 function callbackUrl(provider: Provider) {
-  return oauthOrigin + "/api/auth/" + provider + "/callback";
+  return new URL("/api/auth/" + provider + "/callback", process.env.BACKEND_URL).href;
 }
 
 export function authorizationUrl(provider: Provider, state: string, verifier: string) {

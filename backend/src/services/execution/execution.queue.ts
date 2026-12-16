@@ -2,7 +2,10 @@ import { Queue } from "bullmq";
 import { getBullMqConnection } from "../../config/redis.js";
 
 export const EXECUTION_QUEUE_NAME = "code-execution";
-export interface ExecutionJobData { submissionId: string }
+export interface ExecutionJobData {
+  submissionId: string;
+  judgeTokens?: Record<number, string>;
+}
 
 let executionQueue: Queue<ExecutionJobData> | undefined;
 

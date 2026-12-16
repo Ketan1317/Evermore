@@ -111,12 +111,14 @@ export interface TestCaseResult {
   actualOutput: string;
   status: "ACCEPTED" | "WRONG_ANSWER" | "COMPILE_ERROR" | "RUNTIME_ERROR" | "TIME_LIMIT" | "MEMORY_LIMIT" | "INTERNAL_ERROR";
   executionTime?: number;
+  memoryUsed?: number;
   error?: string;
 }
 
 export interface ExecutionResultPayload {
-  status: "ACCEPTED" | "WRONG_ANSWER" | "COMPILE_ERROR" | "RUNTIME_ERROR" | "TIME_LIMIT" | "COMPLETED";
+  status: TestCaseResult["status"];
   runtime: number;
+  memoryUsed: number;
   compileError?: string;
   runtimeError?: string;
   isCustom?: boolean;

@@ -3,7 +3,9 @@ import { Redis } from "ioredis";
 const clients = new Set<Redis>();
 
 export function createRedisConnection(name: string, worker = false) {
-  const client = new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379", {
+  const url = process.env.REDIS_URL;
+  if (!url) throw new Error("REDIS_URL is required.");
+  const client = new Redis(url, {
     lazyConnect: true,
     connectTimeout: 2000,
     commandTimeout: worker ? undefined : 3000,

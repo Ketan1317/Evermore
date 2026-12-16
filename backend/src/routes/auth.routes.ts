@@ -10,7 +10,7 @@ import { cookieOptions, getSessionUser, logoutController, manualLoginController,
   refreshTokenController, setSessionCookies } from "../controllers/auth.js";
 
 const router = express.Router();
-const frontend = new URL(process.env.FRONTEND_URL || "http://localhost:5173");
+const frontendOrigin = process.env.FRONTEND_URL;
 const providers = ["google", "github"] as const;
 const stateTtl = 600;
 
@@ -19,12 +19,12 @@ interface OAuthAttempt { verifier: string; redirect: string; link?: { userId: st
 function returnPath(value: unknown) {
   if (typeof value !== "string" || value.length > 1500 || !value.startsWith("/") ||
       /^\/[/\\]/.test(value) || /[\\\u0000-\u0020]/.test(value)) return "/practice";
-  const url = new URL(value, frontend);
-  return url.origin === frontend.origin ? url.pathname + url.search + url.hash : "/practice";
+  const url = new URL(value, frontendOrigin);
+  return url.origin === frontendOrigin ? url.pathname + url.search + url.hash : "/practice";
 }
 
 function forward(res: Response, path: string, params: Record<string, string>) {
-  const destination = new URL(path, frontend);
+  const destination = new URL(path, frontendOrigin);
   for (const [key, value] of Object.entries(params)) destination.searchParams.set(key, value);
   return res.redirect(303, destination.href);
 }

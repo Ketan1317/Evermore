@@ -12,7 +12,7 @@ import type { ExecutionResultPayload, Problem } from "../types";
 
 type CatalogEntry = Pick<Problem, "id" | "title" | "difficulty" | "topics">;
 type Catalog = { problems: CatalogEntry[]; total: number; page: number; pageSize: number };
-type Result = { id: string; status: string; verdict?: string; executionTime?: number; passedCount?: number; testCount?: number };
+type Result = { id: string; status: string; verdict?: string; executionTime?: number | null; memoryUsed?: number | null; passedCount?: number; testCount?: number };
 type Attempt = Result & { language: string; createdAt: string };
 const languages = ["python", "javascript", "typescript", "java", "cpp", "c", "go"];
 
@@ -155,11 +155,14 @@ function PracticeEditor({ problem }: { problem: Problem }) {
       </section>}
       {error && <p role="alert" className="text-[#F87171]">{error}</p>}
       {sample && <div aria-live="polite"> {sample.status.toLowerCase().replaceAll("_", " ")}
+        {sample.memoryUsed > 0 && <p>{sample.runtime} ms CPU · {Math.round(sample.memoryUsed / 1024)} KB peak memory</p>}
         {sample.testCases.map(result => <pre key={result.testCaseIndex} className="whitespace-pre-wrap rounded bg-[#101116] p-3">{result.error || result.actualOutput}</pre>)}
       </div>}
       {pendingId && <LoadingLabel>{submission?.status === "QUEUED" ? "Waiting for the judge…" : "Judging your submission…"}</LoadingLabel>}
       {submission && !pendingId && <p aria-live="polite">{submission.verdict === "INTERNAL_ERROR" ? "Judging could not finish. Try submitting again." : (submission.verdict || submission.status).toLowerCase().replaceAll("_", " ")}
         {submission.testCount ? " • " + (submission.passedCount ?? 0) + " of " + submission.testCount + " tests passed" : ""}
+        {Boolean(submission.memoryUsed) && " • " + (submission.executionTime ?? 0) + " ms CPU · " +
+          Math.round((submission.memoryUsed ?? 0) / 1024) + " KB peak memory"}
       </p>}
     </section>
   </div>;

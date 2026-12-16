@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
 import { io, type Socket } from "socket.io-client";
 import { test } from "node:test";
-import { compareOutputs } from "../src/services/execution/judge.js";
-import { executionLanguages } from "../src/services/execution/piston.service.js";
+import { compareOutputs, executionFailure, judgeSubmission } from "../src/services/execution/judge.js";
+import { executionLanguages, judge0Service, RunnerUnavailableError } from "../src/services/execution/judge0.service.js";
 
 test("output comparison distinguishes an empty expected answer from a nonempty answer", () => {
   assert.equal(compareOutputs("different", ""), false);
@@ -18,6 +18,98 @@ test("output comparison distinguishes an empty expected answer from a nonempty a
 
 const integration = process.env.EVERMORE_INTEGRATION === "1";
 const origin = "http://localhost:5173";
+
+test("Judge0 polls saved tokens, reports verdicts and metrics, and respects upstream errors", async () => {
+  const requests: string[] = [];
+  const inputs = new Map<string, string>();
+  let responseMode = "rate-limit";
+  let expectedAuth: string | undefined;
+  const runner = createServer(async (req, res) => {
+    requests.push(req.method!);
+    const url = new URL(req.url!, "http://fixture");
+    assert.equal(req.headers["x-auth-token"], expectedAuth);
+    assert.equal(url.searchParams.get("base64_encoded"), "true");
+    if (req.method === "POST") {
+      if (responseMode === "rate-limit") {
+        responseMode = "queued";
+        res.writeHead(429, { "Retry-After": "0" }).end();
+        return;
+      }
+      if (responseMode === "outage") { res.writeHead(503).end(); return; }
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const spec = JSON.parse(body);
+      assert.equal(url.searchParams.get("wait"), "false");
+      assert.equal(spec.language_id, executionLanguages.python.id);
+      assert.equal(spec.enable_network, false);
+      assert.equal(spec.cpu_time_limit, 2);
+      assert.equal(spec.memory_limit, 256 * 1024);
+      assert.equal(spec.expected_output, undefined);
+      assert.equal(Buffer.from(spec.source_code, "base64").toString(), "print(input())");
+      const token = "test-" + inputs.size;
+      inputs.set(token, spec.stdin);
+      res.writeHead(201).end(JSON.stringify({ token }));
+      return;
+    }
+    if (responseMode === "queued") {
+      responseMode = "accepted";
+      res.end(JSON.stringify({ status: { id: 2 } }));
+      return;
+    }
+    if (responseMode === "compile") {
+      res.end(JSON.stringify({ status: { id: 6 }, compile_output: Buffer.from("Syntax error").toString("base64") }));
+      return;
+    }
+    if (responseMode === "timeout") {
+      res.end(JSON.stringify({ status: { id: 5 }, time: "2.000" }));
+      return;
+    }
+    res.end(JSON.stringify({ status: { id: 3 }, stdout: inputs.get(url.pathname.split("/").pop()!), time: "0.012", memory: 512 }));
+  });
+  const previous = Object.fromEntries(["NODE_ENV", "JUDGE0_AUTH_TOKEN", "JUDGE0_API_URL"].map(key => [key, process.env[key]]));
+  runner.listen(0, "127.0.0.1");
+  await once(runner, "listening");
+  const address = runner.address();
+  assert.ok(address && typeof address === "object");
+  process.env.NODE_ENV = "test";
+  process.env.JUDGE0_API_URL = "http://127.0.0.1:" + address.port;
+  delete process.env.JUDGE0_AUTH_TOKEN;
+  try {
+    const source = "print(input())";
+    const spec = { source, timeLimitMs: 2000, memoryLimitMb: 256, cases: [
+      { input: "café", expectedOutput: "café" }, { input: "[1,2]", expectedOutput: "[1, 2]" },
+    ] };
+    const tokens: Record<number, string> = {};
+    const checkpoint = { tokens, saveToken: async (index: number, token: string) => { tokens[index] = token; } };
+    const result = await judgeSubmission("python", spec, checkpoint);
+    assert.deepEqual(result, { verdict: "ACCEPTED", passedCount: 2, testCount: 2, executionTime: 24, memoryUsed: 512 * 1024 });
+    assert.deepEqual(requests, ["POST", "POST", "GET", "GET", "POST", "GET"]);
+    requests.length = 0;
+    assert.deepEqual(await judgeSubmission("python", spec, checkpoint), result);
+    assert.deepEqual(requests, ["GET", "GET"]);
+
+    expectedAuth = "judge0-fixture-token";
+    process.env.JUDGE0_AUTH_TOKEN = expectedAuth;
+    responseMode = "compile";
+    const compile = await judge0Service.execute("python", source, "", 2000);
+    assert.equal(executionFailure(compile), "COMPILE_ERROR");
+    assert.equal(compile.compileError, "Syntax error");
+    responseMode = "timeout";
+    assert.equal(executionFailure(await judge0Service.execute("python", source, "", 2000)), "TIME_LIMIT");
+
+    responseMode = "outage";
+    requests.length = 0;
+    await assert.rejects(judge0Service.execute("python", source, "", 2000), error =>
+      error instanceof RunnerUnavailableError && !error.retryable);
+    assert.deepEqual(requests, ["POST"]);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await new Promise<void>(resolve => runner.close(() => resolve()));
+  }
+});
 
 class Client {
   private cookies = new Map<string, string>();
@@ -74,35 +166,42 @@ test("authenticated product flows work across an isolated API, database and queu
   assert.match(new URL(process.env.DATABASE_URL!).pathname, /evermore_test/);
   assert.match(new URL(process.env.MONGODB_URI!).pathname, /evermore_test/);
 
-  const liveRunner = process.env.EVERMORE_LIVE_RUNNER_URL;
   const liveGemini = process.env.EVERMORE_LIVE_GEMINI === "1";
   if (liveGemini) assert.ok(process.env.GEMINI_API_KEY?.trim(), "Configure GEMINI_API_KEY for the live assistant check");
-  if (liveRunner) assert.equal(new URL(liveRunner).hostname, "127.0.0.1");
-  const language = liveRunner ? "java" : "python";
-  const code = liveRunner
-    ? "public class Main { public static void main(String[] args) { java.util.Scanner s = new java.util.Scanner(System.in); if (s.hasNextLine()) System.out.print(s.nextLine()); } }"
-    : "print(input())";
+  const language = "python";
+  const code = "print(input())";
   let runnerReady = true;
+  const submissions = new Map<string, string>();
   const runner = createServer(async (req, res) => {
-    if (req.method === "GET" && req.url === "/runtimes") {
+    const path = new URL(req.url!, "http://fixture").pathname;
+    if (req.method === "GET" && path === "/languages") {
       if (!runnerReady) { res.writeHead(503).end(); return; }
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(Object.values(executionLanguages).map(([language, , version]) => ({ language, version }))));
+      res.end(JSON.stringify(Object.values(executionLanguages).map(({ id, name }) => ({ id, name: name + " (fixture)" }))));
       return;
     }
-    if (req.method !== "POST") { res.writeHead(404).end(); return; }
+    if (req.method === "GET" && path.startsWith("/submissions/")) {
+      const token = path.split("/").pop()!;
+      if (!submissions.has(token)) { res.writeHead(404).end(); return; }
+      res.end(JSON.stringify({ status: { id: 3 }, stdout: submissions.get(token), time: "0.002", memory: 10 }));
+      return;
+    }
+    if (req.method !== "POST" || path !== "/submissions") { res.writeHead(404).end(); return; }
     let body = "";
     for await (const chunk of req) body += chunk;
-    const spec = JSON.parse(body) as { stdin: string; run_timeout: number; run_memory_limit: number };
-    assert.ok(spec.run_timeout >= 1000);
-    assert.ok(spec.run_memory_limit > 16 * 1024 * 1024);
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ run: { stdout: spec.stdin, stderr: "", code: 0, wall_time: 2, memory: 10000 } }));
+    const spec = JSON.parse(body) as { stdin: string; cpu_time_limit: number; memory_limit: number };
+    assert.ok(spec.cpu_time_limit >= 1);
+    assert.ok(spec.memory_limit > 16 * 1024);
+    const token = randomUUID();
+    submissions.set(token, spec.stdin);
+    res.writeHead(201, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ token }));
   });
   runner.listen(0, "127.0.0.1");
   await once(runner, "listening");
   const runnerAddress = runner.address();
   assert.ok(runnerAddress && typeof runnerAddress === "object");
+  const fixtureUrl = "http://127.0.0.1:" + runnerAddress.port;
 
   async function listenPort() {
     const picker = createServer();
@@ -121,7 +220,8 @@ test("authenticated product flows work across an isolated API, database and queu
       env: {
         ...process.env, PORT: String(port), HOST: "127.0.0.1",
         FRONTEND_URL: origin, BACKEND_URL: base, NODE_ENV: "test", START_WORKER: String(startWorker),
-        PISTON_URL: liveRunner || "http://127.0.0.1:" + (typeof runnerAddress === "object" && runnerAddress ? runnerAddress.port : 0),
+        JUDGE0_API_URL: fixtureUrl,
+        JUDGE0_AUTH_TOKEN: "",
         GEMINI_API_KEY: liveGemini && startWorker ? process.env.GEMINI_API_KEY : "",
         GOOGLE_CLIENT_ID: startWorker ? "" : "local-google-id",
         GOOGLE_CLIENT_SECRET: startWorker ? "" : "local-google-fixture",
@@ -164,14 +264,12 @@ test("authenticated product flows work across an isolated API, database and queu
       assert.ok(destination.searchParams.get("code_challenge"));
       assert.equal(destination.searchParams.get("redirect_uri"), secondary.base + "/api/auth/" + provider + "/callback");
     }
-    if (!liveRunner) {
-      await guest.request("/ready/runner", 200);
-      runnerReady = false;
-      await guest.request("/ready/runner", 503);
-      await guest.request("/ready", 200);
-      runnerReady = true;
-      await guest.request("/ready/runner", 200);
-    }
+    await guest.request("/ready/runner", 200);
+    runnerReady = false;
+    await guest.request("/ready/runner", 200);
+    await bob.request("/ready/runner", 503);
+    await guest.request("/ready", 200);
+    runnerReady = true;
     const tag = randomUUID().slice(0, 6);
     const password = "local-fixture-password";
     const register = (client: Client, name: string) => client.request<{ user: { id: string; username: string } }>("/api/auth/register", 201, {

@@ -1,4 +1,4 @@
-import { RunnerUnavailableError } from "../services/execution/piston.service.js";
+import { RunnerUnavailableError } from "../services/execution/judge0.service.js";
 import type { ErrorRequestHandler } from "express";
 
 export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {

@@ -1,3 +1,5 @@
+import { accessSync, constants } from "node:fs";
+
 const production = process.env.NODE_ENV === "production";
 
 export class DeploymentConfigurationError extends Error {}
@@ -14,11 +16,15 @@ export function validateProduction(services: "api" | "worker") {
       ["sslrootcert", "sslcert", "sslkey", "uselibpqcompat"].some(key => database.searchParams.has(key))) {
     throw new DeploymentConfigurationError("Use sslmode=verify-full and NODE_EXTRA_CA_CERTS for PostgreSQL.");
   }
+  try {
+    accessSync(process.env.NODE_EXTRA_CA_CERTS, constants.R_OK);
+  } catch {
+    throw new DeploymentConfigurationError("NODE_EXTRA_CA_CERTS must point to a readable Aiven CA file.");
+  }
   productionUrl("REDIS_URL", ["rediss:"]);
-  const runner = productionUrl("PISTON_URL", ["https:"]);
-  if (runner.pathname !== "/api/v2/execute" || runner.search || runner.hash || runner.username || runner.password ||
-      !/^[A-Za-z0-9_-]{32,128}$/.test(process.env.PISTON_API_TOKEN || "")) {
-    throw new DeploymentConfigurationError("Set an HTTPS Piston execute URL and a strong PISTON_API_TOKEN.");
+  const runner = productionUrl("JUDGE0_API_URL", ["https:"]);
+  if (runner.origin !== process.env.JUDGE0_API_URL?.replace(/\/$/, "")) {
+    throw new DeploymentConfigurationError("Set JUDGE0_API_URL to the HTTPS Judge0 API origin.");
   }
   if (services === "worker") return;
 

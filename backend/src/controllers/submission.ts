@@ -1,4 +1,4 @@
-import { isExecutionLanguage, RunnerUnavailableError } from "../services/execution/piston.service.js";
+import { isExecutionLanguage, RunnerUnavailableError } from "../services/execution/judge0.service.js";
 import type { Request, Response } from "express";
 import { executionService } from "../services/execution/execution.service.js";
 

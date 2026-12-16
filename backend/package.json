@@ -9,12 +9,10 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.2.0",
-    "prisma": "7.10.1",
     "socket.io-client": "^4.8.4",
     "typescript": "^7"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
     "start": "node --import tsx src/server.ts",
     "worker": "tsx src/worker.ts",
     "build": "tsc",
@@ -41,6 +39,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.1",
     "pg": "^8.23.0",
+    "prisma": "7.10.1",
     "socket.io": "^4.8.3",
     "tsx": "^4.23.15",
     "yjs": "^13.6.33"

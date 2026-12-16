@@ -15,16 +15,17 @@ let io: Server | null = null;
 export const initSocket = async (httpServer: HttpServer): Promise<Server> => {
   if (io) return io;
 
+  const frontendOrigin = process.env.FRONTEND_URL;
   io = new Server(httpServer, {
     cors: {
-      origin: process.env.FRONTEND_URL || "http://localhost:5173",
+      origin: frontendOrigin || false,
       credentials: true,
     },
     transports: process.env.NODE_ENV === "production" ? ["websocket"] : ["websocket", "polling"],
     maxHttpBufferSize: 320 * 1024,
     allowRequest: (req, done) => {
       const origin = req.headers.origin;
-      done(null, !origin || origin === (process.env.FRONTEND_URL || "http://localhost:5173"));
+      done(null, !origin || origin === frontendOrigin);
     },
   });
 

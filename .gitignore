@@ -2,7 +2,6 @@
 **/.env
 **/.env.*
 !**/.env.example
-!**/.env.production.example
 /~$*
 *.log
 *.tsbuildinfo
@@ -13,5 +12,4 @@
 **/.codex/
 **/.cursor/
 **/.windsurf/
-/piston/
 /frontend/public/logo.png.png

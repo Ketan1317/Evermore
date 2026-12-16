@@ -226,7 +226,9 @@ export const registerRoomHandlers = (io: Server, socket: Socket) => {
         } else {
           const result = await executionService.runDirectCode(language, code, stdin, cancel.signal);
           io.to(socketRoom).emit("workspace:execution_result", {
-            stdout: result.stdout, stderr: result.stderr, compileError: result.compileError,
+            stdout: result.stdout, compileError: result.compileError,
+            stderr: result.stderr || (result.timedOut ? "Time limit exceeded." :
+              result.memoryLimitExceeded ? "Memory limit exceeded." : ""),
             exitCode: result.code, runtime: result.executionTime ?? 0, runner: { userId, username },
           });
           callback?.({ success: true });

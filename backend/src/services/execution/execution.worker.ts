@@ -1,9 +1,10 @@
-import { Worker } from "bullmq";
+import { UnrecoverableError, Worker } from "bullmq";
 import { createRedisConnection } from "../../config/redis.js";
 import prisma from "../../config/prisma.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { addExecutionJob, closeExecutionQueue, EXECUTION_QUEUE_NAME, type ExecutionJobData } from "./execution.queue.js";
 import { judgeSubmission, type JudgeSpec } from "./judge.js";
+import { RunnerUnavailableError } from "./judge0.service.js";
 import { publisher, CHANNELS } from "../redis/publisher.js";
 import { battleService } from "../battle.service.js";
 
@@ -64,7 +65,16 @@ export function startExecutionWorker() {
     const spec = submission.judgeSpec as unknown as JudgeSpec | null;
     if (!spec) throw new Error("Submission has no judge specification");
 
-    const result = await judgeSubmission(submission.language, spec);
+    const result = await judgeSubmission(submission.language, spec, {
+      tokens: job.data.judgeTokens,
+      saveToken: (index, token) => job.updateData({
+        ...job.data,
+        judgeTokens: { ...job.data.judgeTokens, [index]: token },
+      }),
+    }).catch(error => {
+      if (error instanceof RunnerUnavailableError && !error.retryable) throw new UnrecoverableError(error.message);
+      throw error;
+    });
     await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${submission.userId} FOR UPDATE`;
       if (result.verdict === "ACCEPTED" && !submission.battleId) {
@@ -91,8 +101,8 @@ export function startExecutionWorker() {
   }, { connection: createRedisConnection("bullmq-worker", true), concurrency: 4 });
 
   worker.on("error", error => console.error("Execution worker error", error.name));
-  worker.on("failed", (job) => {
-    if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) return;
+  worker.on("failed", (job, error) => {
+    if (!job || (!(error instanceof UnrecoverableError) && job.attemptsMade < (job.opts.attempts ?? 1))) return;
     const submissionId = job.data.submissionId;
     void prisma.submission.updateMany({
       where: { id: submissionId, status: { in: ["QUEUED", "RUNNING"] } },

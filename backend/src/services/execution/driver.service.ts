@@ -1,4 +1,4 @@
-import { isExecutionLanguage } from "./piston.service.js";
+import { isExecutionLanguage } from "./judge0.service.js";
 
 const starters = {
   python: "import sys\n\n\ndef main():\n    data = sys.stdin.read()\n    # Write your solution here.\n\n\nif __name__ == '__main__':\n    main()\n",

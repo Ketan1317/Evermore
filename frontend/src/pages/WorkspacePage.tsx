@@ -484,7 +484,6 @@ const WorkspaceEditor: React.FC = () => {
     applyLanguageSwitch(newLang);
   };
 
-  // Run Code directly via Piston
   const handleRunCode = () => {
     if (lockStatus.isLocked || running) return;
     if (!socket?.connected) {
@@ -496,7 +495,7 @@ const WorkspaceEditor: React.FC = () => {
     setExecutionOutput(null);
     setConsoleOpen(true);
 
-    socket.timeout(35_000).emit(
+    socket.timeout(room?.problemId ? 175_000 : 35_000).emit(
       "workspace:run_code",
       {
         roomId,

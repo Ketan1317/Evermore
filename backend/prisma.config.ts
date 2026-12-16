@@ -9,6 +9,7 @@ export default defineConfig({
   },
 
   datasource: {
-    url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL,
+    url: process.env.MIGRATION_DATABASE_URL ||
+      (process.env.NODE_ENV === "production" ? undefined : process.env.DATABASE_URL),
   },
 });

@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { problemRepository } from "../repositories/problem.repository.js";
 import { starterCode } from "../services/execution/driver.service.js";
 import { executionService, SampleRunError } from "../services/execution/execution.service.js";
-import { isExecutionLanguage } from "../services/execution/piston.service.js";
+import { isExecutionLanguage } from "../services/execution/judge0.service.js";
 
 function filter(value: unknown) {
   return typeof value === "string"

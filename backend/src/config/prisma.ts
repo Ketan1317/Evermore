@@ -4,10 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client.js";
 
 const connectionString = process.env.DATABASE_URL;
-
-if (!connectionString) {
-  console.warn("⚠️ Warning: DATABASE_URL is not set. PostgreSQL operations will fail.");
-}
+if (!connectionString) throw new Error("DATABASE_URL is required.");
 
 const pool = new pg.Pool({
   connectionString,
@@ -26,7 +23,6 @@ const prisma = new PrismaClient({
 
 export const connectPostgres = async () => {
   try {
-    if (!connectionString) throw new Error("DATABASE_URL is required");
     await prisma.$queryRaw`SELECT 1`;
     console.log("[PostgreSQL] Connected successfully via Prisma");
     return prisma;

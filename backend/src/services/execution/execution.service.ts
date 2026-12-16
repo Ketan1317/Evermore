@@ -1,7 +1,7 @@
 import { submissionRepository } from "../../repositories/submission.repository.js";
 import { problemRepository } from "../../repositories/problem.repository.js";
 import { compareOutputs, executionFailure, normalizeOutput, type Verdict } from "./judge.js";
-import { pistonService, isExecutionLanguage } from "./piston.service.js";
+import { judge0Service, isExecutionLanguage } from "./judge0.service.js";
 import prisma from "../../config/prisma.js";
 
 export class SampleRunError extends Error {
@@ -25,12 +25,14 @@ export interface RunTestCaseResult {
   actualOutput: string;
   status: Verdict;
   executionTime?: number;
+  memoryUsed?: number;
   error?: string;
 }
 
 export interface BattleRunResult {
   status: Verdict;
   runtime: number;
+  memoryUsed: number;
   compileError?: string;
   runtimeError?: string;
   testCases: RunTestCaseResult[];
@@ -106,16 +108,18 @@ export class ExecutionService {
     if (!cases.length) throw new SampleRunError("This problem has no public examples.", 422);
     let passedCount = 0;
     let runtime = 0;
+    let memoryUsed = 0;
     let status: Verdict = "ACCEPTED";
     let compileError: string | undefined;
     const testCases: RunTestCaseResult[] = [];
 
     for (const [testCaseIndex, sample] of cases.entries()) {
-      const result = await pistonService.execute(language, code, sample.input, problem.timeLimitMs, problem.memoryLimitMb, cancel);
+      const result = await judge0Service.execute(language, code, sample.input, problem.timeLimitMs, problem.memoryLimitMb, cancel);
       const failure = executionFailure(result);
       const matches = customInput !== undefined || compareOutputs(result.stdout, sample.expectedOutput);
       const verdict = failure ?? (matches ? "ACCEPTED" : "WRONG_ANSWER");
       runtime += result.executionTime ?? 0;
+      memoryUsed = Math.max(memoryUsed, result.memory ?? 0);
       if (verdict === "ACCEPTED") passedCount++;
       else if (status === "ACCEPTED") status = verdict;
       compileError ||= result.compileError || undefined;
@@ -123,12 +127,13 @@ export class ExecutionService {
         testCaseIndex, ...sample, status: verdict,
         actualOutput: normalizeOutput(result.stdout),
         executionTime: result.executionTime,
+        memoryUsed: result.memory,
         error: failure ? result.compileError || result.stderr || failure.replaceAll("_", " ").toLowerCase() : undefined,
       });
       if (compileError) break;
     }
     return {
-      status, runtime, compileError, testCases, passedCount, runner: user,
+      status, runtime, memoryUsed, compileError, testCases, passedCount, runner: user,
       totalRunCount: testCases.length, totalTestCaseCount: cases.length,
     };
   }
@@ -137,7 +142,7 @@ export class ExecutionService {
    * Run direct code with custom stdin/stdout (used by Collaborative Workspace)
    */
   public async runDirectCode(language: string, code: string, stdin = "", cancel?: AbortSignal) {
-    return await pistonService.execute(language, code, stdin, 3000, 256, cancel);
+    return await judge0Service.execute(language, code, stdin, 3000, 256, cancel);
   }
 
   public async getSubmissionById(submissionId: string, userId: string) {
