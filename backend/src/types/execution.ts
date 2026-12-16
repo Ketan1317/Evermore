@@ -26,6 +26,8 @@ export interface PistonExecutionResult {
 
   executionTime?: number;
   memory?: number;
+  timedOut?: boolean;
+  memoryLimitExceeded?: boolean;
 }
 
 export interface ExecutionResponse {
