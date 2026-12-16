@@ -1,0 +1,65 @@
+name: Evermore checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: evermore
+          POSTGRES_PASSWORD: local-fixture-password
+          POSTGRES_DB: evermore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U evermore -d evermore_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://evermore:local-fixture-password@127.0.0.1:5432/evermore_test
+      MONGODB_URI: mongodb://127.0.0.1:27017/evermore_test
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_ACCESS_SECRET: fixture-only-access-key-for-evermore-ci
+      JWT_REFRESH_SECRET: fixture-only-refresh-key-for-evermore-ci
+      EVERMORE_INTEGRATION: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: npm run generate
+        working-directory: backend
+      - run: npm run build
+        working-directory: backend
+      - run: npm run migrate
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run lint
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
