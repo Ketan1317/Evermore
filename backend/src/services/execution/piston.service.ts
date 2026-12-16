@@ -46,13 +46,21 @@ function runnerUrl() {
   return endpoint;
 }
 
+function runnerHeaders() {
+  const token = process.env.PISTON_API_TOKEN;
+  const headers = new Headers();
+  if (token) headers.set("Authorization", "Bearer " + token);
+  return headers;
+}
+
 interface InstalledRuntime { language: string; version: string; aliases?: string[] }
 
 export const pistonService = {
   async readiness() {
     try {
       const response = await fetch(new URL("runtimes", runnerUrl()), {
-        redirect: "error", signal: AbortSignal.timeout(2500),
+        headers: runnerHeaders(),
+        redirect: "error", signal: AbortSignal.timeout(4000),
       });
       if (!response.ok) throw new RunnerUnavailableError();
       const installed = await response.json() as InstalledRuntime[];
@@ -88,10 +96,12 @@ export const pistonService = {
     const compileTimeout = language === "typescript" ? 20_000 : 10_000;
     let data: PistonResponse;
     try {
+      const headers = runnerHeaders();
+      headers.set("Content-Type", "application/json");
       const response = await fetch(endpoint, {
         method: "POST",
         redirect: "error",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           language: runtime,
           version,

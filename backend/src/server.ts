@@ -3,6 +3,7 @@ import "dotenv/config";
 import http from "http";
 import { randomUUID } from "node:crypto";
 import { validateJwtConfiguration } from "./utils/jwt.js";
+import { DeploymentConfigurationError, validateProduction } from "./config/production.js";
 import express from "express";
 import mongoose from "mongoose";
 import prisma from "./config/prisma.js";
@@ -117,7 +118,13 @@ let cleanupTimer: ReturnType<typeof setInterval> | undefined;
 
 async function startServer() {
   try {
+    validateProduction("api");
     validateJwtConfiguration();
+    const proxyHops = process.env.TRUST_PROXY_HOPS;
+    if (proxyHops !== undefined) {
+      if (!/^[0-3]$/.test(proxyHops)) throw new DeploymentConfigurationError("TRUST_PROXY_HOPS must be an integer from 0 to 3.");
+      app.set("trust proxy", Number(proxyHops));
+    }
     await connectPostgres();
     await connectDB();
     await ensureRedisServer();
@@ -136,7 +143,7 @@ async function startServer() {
       console.log("Evermore API listening", PORT);
     });
   } catch (err) {
-    console.error("Evermore startup failed", err instanceof Error ? err.name : "Unknown error");
+    console.error("Evermore startup failed", err instanceof DeploymentConfigurationError ? err.message : err instanceof Error ? err.name : "Unknown error");
     process.exit(1);
   }
 }
